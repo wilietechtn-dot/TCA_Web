@@ -27,58 +27,48 @@ export default function AdminLoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
     setError("");
 
     if (!email.trim() || !password.trim()) {
       setError(
-        "Veuillez renseigner votre adresse e-mail et votre mot de passe.",
+        "Veuillez renseigner votre adresse e-mail et votre mot de passe."
       );
-
       return;
     }
 
     if (!email.includes("@")) {
       setError("Veuillez saisir une adresse e-mail valide.");
-
       return;
     }
 
     setLoading(true);
 
     try {
-      /*
-       * Connexion temporaire pour tester la page.
-       *
-       * Cette partie sera ensuite remplacée par :
-       *
-       * const response = await fetch("/api/admin/login", {
-       *   method: "POST",
-       *   headers: {
-       *     "Content-Type": "application/json",
-       *   },
-       *   body: JSON.stringify({
-       *     email,
-       *     password,
-       *     rememberMe,
-       *   }),
-       * });
-       *
-       * const data = await response.json();
-       *
-       * if (!response.ok) {
-       *   throw new Error(data.message);
-       * }
-       */
+      const response = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          password,
+          rememberMe,
+        }),
+      });
 
-      await new Promise((resolve) => setTimeout(resolve, 900));
+      const data = await response.json();
 
-      router.push("/admin/dashboard");
+      if (!response.ok) {
+        throw new Error(data.message || "Identifiants invalides.");
+      }
+
+      router.push("/admin");
+      router.refresh();
     } catch (loginError) {
       setError(
         loginError instanceof Error
           ? loginError.message
-          : "Une erreur est survenue pendant la connexion.",
+          : "Une erreur est survenue pendant la connexion."
       );
     } finally {
       setLoading(false);
@@ -87,14 +77,10 @@ export default function AdminLoginPage() {
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#1d1815] text-[#211f1c]">
-      {/* LUMIÈRE ROUGE CENTRALE */}
-
       <div
         aria-hidden="true"
         className="pointer-events-none absolute left-1/2 top-1/2 h-[700px] w-[700px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#df171d]/20 blur-[130px]"
       />
-
-      {/* CERCLE DÉCORATIF EN HAUT */}
 
       <div
         aria-hidden="true"
@@ -106,8 +92,6 @@ export default function AdminLoginPage() {
         className="pointer-events-none absolute -left-32 -top-32 h-[500px] w-[500px] rounded-full border border-[#df171d]/20"
       />
 
-      {/* CERCLE DÉCORATIF EN BAS */}
-
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -bottom-64 -right-48 h-[600px] w-[600px] rounded-full border border-[#df171d]"
@@ -118,24 +102,17 @@ export default function AdminLoginPage() {
         className="pointer-events-none absolute -bottom-56 -right-40 h-[600px] w-[600px] rounded-full border border-[#df171d]/20"
       />
 
-      {/* RETOUR AU SITE */}
-
       <div className="absolute right-5 top-5 z-20 sm:right-8 sm:top-7 lg:right-12">
         <Link
           href="/"
           className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#fffdf8] transition hover:bg-white/5 hover:text-[#df171d]"
         >
           <ArrowLeft size={18} />
-
           <span className="hidden sm:inline">Retour au site</span>
         </Link>
       </div>
 
-      {/* CONTENU PRINCIPAL */}
-
       <div className="relative z-10 flex min-h-screen flex-col items-center justify-center px-5 py-16 sm:px-8">
-        {/* LOGO */}
-
         <Link
           href="/"
           className="mb-7 flex flex-col items-center"
@@ -159,11 +136,7 @@ export default function AdminLoginPage() {
           <span className="mt-3 h-0.5 w-16 rounded-full bg-[#e7aa18]" />
         </Link>
 
-        {/* CARTE DE CONNEXION */}
-
         <section className="w-full max-w-xl rounded-[24px] border border-[#e6d8c7] bg-[#fffdf8] p-6 shadow-[0_30px_90px_rgba(223,23,29,0.18)] sm:p-9 lg:p-11">
-          {/* TITRE */}
-
           <div className="text-center">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#df171d]">
               Espace administrateur
@@ -178,11 +151,7 @@ export default function AdminLoginPage() {
             </p>
           </div>
 
-          {/* FORMULAIRE */}
-
           <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-            {/* E-MAIL */}
-
             <label className="block">
               <span className="mb-2 block text-sm font-semibold text-[#211f1c]">
                 Adresse e-mail
@@ -204,8 +173,6 @@ export default function AdminLoginPage() {
                 />
               </div>
             </label>
-
-            {/* MOT DE PASSE */}
 
             <label className="block">
               <span className="mb-2 block text-sm font-semibold text-[#211f1c]">
@@ -239,28 +206,19 @@ export default function AdminLoginPage() {
                       : "Afficher le mot de passe"
                   }
                 >
-                  {showPassword ? (
-                    <EyeOff size={22} />
-                  ) : (
-                    <Eye size={22} />
-                  )}
+                  {showPassword ? <EyeOff size={22} /> : <Eye size={22} />}
                 </button>
               </div>
             </label>
-
-            {/* OPTIONS */}
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <label className="flex cursor-pointer items-center gap-3 text-sm text-[#686158]">
                 <input
                   type="checkbox"
                   checked={rememberMe}
-                  onChange={(event) =>
-                    setRememberMe(event.target.checked)
-                  }
+                  onChange={(event) => setRememberMe(event.target.checked)}
                   className="h-5 w-5 cursor-pointer rounded accent-[#df171d]"
                 />
-
                 Se souvenir de moi
               </label>
 
@@ -272,8 +230,6 @@ export default function AdminLoginPage() {
               </Link>
             </div>
 
-            {/* MESSAGE D’ERREUR */}
-
             {error && (
               <div
                 role="alert"
@@ -283,8 +239,6 @@ export default function AdminLoginPage() {
               </div>
             )}
 
-            {/* BOUTON DE CONNEXION */}
-
             <button
               type="submit"
               disabled={loading}
@@ -293,29 +247,22 @@ export default function AdminLoginPage() {
               {loading ? (
                 <>
                   <LoaderCircle size={21} className="animate-spin" />
-
                   Connexion...
                 </>
               ) : (
                 <>
                   Se connecter
-
                   <ArrowRight size={21} />
                 </>
               )}
             </button>
 
-            {/* CONNEXION SÉCURISÉE */}
-
             <div className="flex items-center justify-center gap-2 pt-1 text-sm text-[#686158]">
               <ShieldCheck size={18} />
-
               Connexion sécurisée
             </div>
           </form>
         </section>
-
-        {/* AIDE */}
 
         <div className="mt-7 text-center">
           <p className="text-sm text-[#d8cdc3]">
@@ -328,8 +275,6 @@ export default function AdminLoginPage() {
             </a>
           </p>
         </div>
-
-        {/* COPYRIGHT */}
 
         <p className="mt-8 text-center text-xs text-[#a99d93]">
           © 2026 Tunisian Careers Academy. Tous droits réservés.

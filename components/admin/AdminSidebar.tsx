@@ -6,8 +6,10 @@ import { usePathname } from "next/navigation";
 import {
   BookOpen,
   CalendarDays,
+  ChevronRight,
   FileText,
   GraduationCap,
+  Headset,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -24,6 +26,11 @@ const navigation = [
     icon: LayoutDashboard,
   },
   {
+    label: "Consultation",
+    href: "/admin/consultations",
+    icon: Headset,
+  },
+  {
     label: "Inscriptions",
     href: "/admin/registrations",
     icon: Users,
@@ -33,11 +40,7 @@ const navigation = [
     href: "/admin/courses",
     icon: BookOpen,
   },
-  {
-    label: "Événements",
-    href: "/admin/events",
-    icon: CalendarDays,
-  },
+
   {
     label: "Préparation dossiers",
     href: "/admin/dossiers",
@@ -80,9 +83,7 @@ export default function AdminSidebar() {
 
           <div>
             <p className="text-xs font-bold">TCA</p>
-            <p className="text-[10px] text-[#ef3b40]">
-              ADMINISTRATION
-            </p>
+            <p className="text-[10px] text-[#ef3b40]">ADMINISTRATION</p>
           </div>
         </Link>
 
@@ -150,9 +151,7 @@ export default function AdminSidebar() {
             </div>
 
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold">
-                Administration TCA
-              </p>
+              <p className="truncate text-sm font-bold">Administration TCA</p>
 
               <p className="truncate text-xs text-[#bfb2a8]">
                 Espace administrateur
@@ -187,7 +186,7 @@ export default function AdminSidebar() {
                 <span>{item.label}</span>
 
                 {active && (
-                  <span className="ml-auto h-2 w-2 rounded-full bg-white" />
+                  <ChevronRight size={17} className="ml-auto text-white" />
                 )}
               </Link>
             );

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useState,
   type ElementType,
   type FormEvent,
@@ -18,6 +19,7 @@ import {
   FileCheck2,
   Headphones,
   Laptop,
+  Loader2,
   Mail,
   Moon,
   Phone,
@@ -89,31 +91,84 @@ const frequentlyAskedQuestions = [
 ];
 
 export default function RegistrationPage() {
+  const [fullName, setFullName] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
   const [selectedLevel, setSelectedLevel] = useState("");
   const [selectedFormat, setSelectedFormat] = useState("");
   const [selectedAvailability, setSelectedAvailability] = useState("");
+  const [placementTest, setPlacementTest] = useState(false);
+  const [message, setMessage] = useState("");
   const [openQuestion, setOpenQuestion] = useState<number | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
-  function submitRegistration(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const levelParam = params.get("level");
+    if (levelParam && levels.includes(levelParam)) {
+      setSelectedLevel(levelParam);
+    }
+  }, []);
+
+  async function submitRegistration(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setErrorMsg(null);
 
     if (!selectedLevel) {
-      alert("Veuillez sélectionner un niveau.");
+      setErrorMsg("Veuillez sélectionner un niveau.");
       return;
     }
 
     if (!selectedFormat) {
-      alert("Veuillez sélectionner un format de cours.");
+      setErrorMsg("Veuillez sélectionner un format de cours.");
       return;
     }
 
     if (!selectedAvailability) {
-      alert("Veuillez sélectionner une disponibilité.");
+      setErrorMsg("Veuillez sélectionner une disponibilité.");
       return;
     }
 
-    setSubmitted(true);
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/registrations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          birthDate,
+          email: email.trim(),
+          phone: phone.trim(),
+          address: address.trim(),
+          city: city.trim(),
+          level: selectedLevel,
+          format: selectedFormat,
+          availability: selectedAvailability,
+          placementTest,
+          message: message.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(
+          data.error || "Erreur lors de l'envoi de votre inscription."
+        );
+        return;
+      }
+
+      setSubmitted(true);
+    } catch {
+      setErrorMsg("Impossible de contacter le serveur. Réessayez.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -122,7 +177,6 @@ export default function RegistrationPage() {
 
       <main className="overflow-hidden bg-[#f6f1e9] text-[#211f1c]">
         {/* HERO */}
-
         <section className="relative bg-[#fbf7f0]">
           <div className="pointer-events-none absolute -left-48 top-20 h-[340px] w-[780px] rounded-[50%] border border-red-200" />
           <div className="pointer-events-none absolute -left-40 top-28 h-[370px] w-[850px] rounded-[50%] border border-yellow-300" />
@@ -227,7 +281,6 @@ export default function RegistrationPage() {
         </section>
 
         {/* ÉTAPES */}
-
         <section
           id="registration"
           className="mx-auto max-w-6xl px-5 pb-8 pt-16 lg:px-8"
@@ -276,22 +329,19 @@ export default function RegistrationPage() {
         </section>
 
         {/* FORMULAIRE */}
-
         <section className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
           {submitted ? (
             <div className="mx-auto max-w-3xl rounded-3xl border border-green-200 bg-green-50 p-10 text-center">
-              <CheckCircle2
-                size={60}
-                className="mx-auto text-green-600"
-              />
+              <CheckCircle2 size={60} className="mx-auto text-green-600" />
 
               <h2 className="mt-6 font-serif text-3xl font-bold text-green-800">
                 Votre demande a bien été enregistrée
               </h2>
 
               <p className="mx-auto mt-4 max-w-xl leading-7 text-green-700">
-                Merci. Notre équipe vous contactera pour vérifier vos
-                informations et confirmer la suite de votre inscription.
+                Merci {fullName || ""}. Notre équipe vous contactera pour
+                vérifier vos informations et confirmer la suite de votre
+                inscription en niveau {selectedLevel} ({selectedFormat}).
               </p>
 
               <button
@@ -312,12 +362,20 @@ export default function RegistrationPage() {
                   Informations personnelles
                 </h2>
 
+                {errorMsg && (
+                  <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-[#bd1117]">
+                    {errorMsg}
+                  </div>
+                )}
+
                 <div className="mt-7 grid gap-5 md:grid-cols-2">
                   <FormField label="Nom et prénom">
                     <input
                       type="text"
                       name="fullName"
                       required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
                       placeholder="Entrez votre nom et prénom"
                       className="registration-input"
                     />
@@ -328,6 +386,8 @@ export default function RegistrationPage() {
                       type="date"
                       name="birthDate"
                       required
+                      value={birthDate}
+                      onChange={(e) => setBirthDate(e.target.value)}
                       className="registration-input"
                     />
                   </FormField>
@@ -337,6 +397,8 @@ export default function RegistrationPage() {
                       type="email"
                       name="email"
                       required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
                       placeholder="exemple@email.com"
                       className="registration-input"
                     />
@@ -354,6 +416,8 @@ export default function RegistrationPage() {
                         required
                         pattern="[0-9]{8}"
                         maxLength={8}
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
                         placeholder="XX XXX XXX"
                         className="w-full rounded-r-lg border border-[#e6d8c7] bg-[#fffdf8] px-4 py-3.5 outline-none transition placeholder:text-[#9b9186] focus:border-[#df171d] focus:ring-2 focus:ring-[#df171d]/10"
                       />
@@ -366,6 +430,8 @@ export default function RegistrationPage() {
                         type="text"
                         name="address"
                         required
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
                         placeholder="Entrez votre adresse complète"
                         className="registration-input"
                       />
@@ -378,6 +444,8 @@ export default function RegistrationPage() {
                         type="text"
                         name="city"
                         required
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
                         placeholder="Entrez votre ville"
                         className="registration-input"
                       />
@@ -469,6 +537,8 @@ export default function RegistrationPage() {
                   <input
                     type="checkbox"
                     name="placementTest"
+                    checked={placementTest}
+                    onChange={(e) => setPlacementTest(e.target.checked)}
                     className="h-4 w-4 accent-[#df171d]"
                   />
                   Je souhaite passer un test de niveau
@@ -489,6 +559,8 @@ export default function RegistrationPage() {
                     id="message"
                     name="message"
                     rows={5}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
                     placeholder="Dites-nous-en plus sur vos objectifs ou besoins spécifiques..."
                     className="registration-input resize-none"
                   />
@@ -503,10 +575,7 @@ export default function RegistrationPage() {
 
                   <span>
                     J’accepte la{" "}
-                    <Link
-                      href="/privacy"
-                      className="text-[#df171d] underline"
-                    >
+                    <Link href="/privacy" className="text-[#df171d] underline">
                       politique de confidentialité
                     </Link>
                     .
@@ -515,15 +584,24 @@ export default function RegistrationPage() {
 
                 <button
                   type="submit"
-                  className="mx-auto mt-8 flex items-center gap-2 rounded-lg bg-[#df171d] px-8 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
+                  disabled={submitting}
+                  className="mx-auto mt-8 flex items-center gap-2 rounded-lg bg-[#df171d] px-8 py-4 font-semibold text-white transition hover:bg-[#bd1117] disabled:opacity-60"
                 >
-                  Continuer l’inscription
-                  <ArrowRight size={18} />
+                  {submitting ? (
+                    <>
+                      <Loader2 size={18} className="animate-spin" />
+                      Envoi en cours...
+                    </>
+                  ) : (
+                    <>
+                      Continuer l’inscription
+                      <ArrowRight size={18} />
+                    </>
+                  )}
                 </button>
               </div>
 
               {/* COLONNE DROITE */}
-
               <aside className="relative overflow-hidden border-l border-[#e6d8c7] bg-[#efe4d5] p-6 md:p-8">
                 <div className="relative min-h-[245px] overflow-hidden rounded-2xl">
                   <Image
@@ -595,7 +673,6 @@ export default function RegistrationPage() {
         </section>
 
         {/* PROCESSUS */}
-
         <section className="border-y border-[#e6d8c7] bg-[#efe4d5]">
           <div className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
             <div className="text-center">
@@ -647,7 +724,6 @@ export default function RegistrationPage() {
         </section>
 
         {/* FAQ */}
-
         <section className="mx-auto max-w-5xl px-5 py-20">
           <div className="text-center">
             <h2 className="font-serif text-4xl font-bold">
@@ -693,7 +769,6 @@ export default function RegistrationPage() {
         </section>
 
         {/* CTA */}
-
         <section className="bg-[#df171d] px-5 py-7 text-white">
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-center gap-6 md:flex-row">
             <h2 className="font-serif text-2xl font-bold">
@@ -781,9 +856,7 @@ function ProcessStep({
         {number}. {title}
       </h3>
 
-      <p className="mt-3 text-sm leading-6 text-[#686158]">
-        {description}
-      </p>
+      <p className="mt-3 text-sm leading-6 text-[#686158]">{description}</p>
     </article>
   );
 }

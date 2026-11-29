@@ -1,17 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bell,
-  CalendarDays,
+  CalendarClock,
   ChevronDown,
-  Clock3,
   FileText,
   FolderOpen,
+  Loader2,
   Mail,
-  MapPin,
-  MoreHorizontal,
+  MoreVertical,
   Search,
   TrendingUp,
   Users,
@@ -31,22 +30,40 @@ import {
 } from "recharts";
 
 type RegistrationStatus = "Confirmée" | "En attente" | "À contacter";
+type ConsultationStatus =
+  | "Confirmée"
+  | "En attente"
+  | "À contacter"
+  | "Refusée";
 
 type Registration = {
-  id: number;
+  id: string;
   name: string;
+  initials: string;
   course: string;
+  level: "A1" | "A2" | "B1" | "B2";
   format: string;
   date: string;
   status: RegistrationStatus;
 };
 
-const statistics = [
-  { label: "Total inscriptions", value: "1 248", description: "+12% par rapport au mois dernier", icon: Users, tone: "red" },
-  { label: "Nouvelles demandes", value: "38", description: "Cette semaine", icon: FileText, tone: "beige" },
-  { label: "Dossiers en cours", value: "64", description: "+8% par rapport au mois dernier", icon: FolderOpen, tone: "beige" },
-  { label: "Messages non lus", value: "12", description: "+3 depuis hier", icon: Mail, tone: "pink" },
-];
+type DossierItem = {
+  id: string;
+  name: string;
+  project: string;
+  progress: number;
+  status: string;
+};
+
+type ConsultationSummary = {
+  id: string;
+  reference: string;
+  candidateName: string;
+  course: string;
+  dateLabel: string;
+  timeLabel: string;
+  status: ConsultationStatus;
+};
 
 const evolutionData = [
   { month: "Jan", inscriptions: 35, demandes: 10 },
@@ -63,195 +80,708 @@ const evolutionData = [
   { month: "Déc", inscriptions: 134, demandes: 35 },
 ];
 
-const levelsData = [
-  { name: "A1", value: 351, percentage: 28, color: "#df171d" },
-  { name: "A2", value: 325, percentage: 26, color: "#4a382e" },
-  { name: "B1", value: 349, percentage: 28, color: "#e7aa18" },
-  { name: "B2", value: 223, percentage: 18, color: "#e6d8c7" },
-];
+function getInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "CA";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
-const initialRegistrations: Registration[] = [
-  { id: 1, name: "Emma Ben Ali", course: "Allemand A1.1", format: "Présentiel", date: "12 déc. 2024", status: "Confirmée" },
-  { id: 2, name: "Youssef Kchouk", course: "Allemand A2.1", format: "En ligne", date: "11 déc. 2024", status: "En attente" },
-  { id: 3, name: "Sarra Mansouri", course: "Allemand B1.1", format: "Hybride", date: "10 déc. 2024", status: "Confirmée" },
-  { id: 4, name: "Amine Haddad", course: "Allemand A1.2", format: "Présentiel", date: "9 déc. 2024", status: "À contacter" },
-  { id: 5, name: "Nour Chabane", course: "Allemand B2.1", format: "En ligne", date: "8 déc. 2024", status: "Confirmée" },
-  { id: 6, name: "Karim Trabelsi", course: "Allemand A2.2", format: "Hybride", date: "7 déc. 2024", status: "En attente" },
-];
+function extractLevel(
+  course: string,
+  rawLevel?: unknown
+): "A1" | "A2" | "B1" | "B2" {
+  const candidate = String(rawLevel ?? course).toUpperCase();
+  if (candidate.includes("B2")) return "B2";
+  if (candidate.includes("B1")) return "B1";
+  if (candidate.includes("A2")) return "A2";
+  return "A1";
+}
 
-const events = [
-  { day: "14", month: "DÉC.", title: "Initiation aux premiers secours", time: "15h00 – 17h00", location: "TCA Tunis", registrations: 10 },
-  { day: "18", month: "DÉC.", title: "Séance d’information Ausbildung", time: "10h00 – 12h00", location: "En ligne", registrations: 24 },
-  { day: "22", month: "DÉC.", title: "Atelier : Préparer son dossier de visa", time: "14h00 – 16h00", location: "TCA Tunis", registrations: 18 },
-];
-
-const dossiers = [
-  { name: "Rania Boughanmi", project: "Ausbildung", progress: 70, status: "En cours" },
-  { name: "Omar Jelassi", project: "Études", progress: 40, status: "À compléter" },
-  { name: "Lina Khemiri", project: "Visa étudiant", progress: 90, status: "Presque prêt" },
-];
+function normalizeConsultationStatus(raw: unknown): ConsultationStatus {
+  if (
+    raw === "Confirmée" ||
+    raw === "En attente" ||
+    raw === "À contacter" ||
+    raw === "Refusée"
+  ) {
+    return raw;
+  }
+  return "En attente";
+}
 
 export default function AdminDashboardPage() {
-  const [registrations, setRegistrations] = useState(initialRegistrations);
-  const [openedAction, setOpenedAction] = useState<number | null>(null);
+  const [registrations, setRegistrations] = useState<Registration[]>([]);
+  const [dossiers, setDossiers] = useState<DossierItem[]>([]);
+  const [consultations, setConsultations] = useState<ConsultationSummary[]>([]);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [openedAction, setOpenedAction] = useState<string | null>(null);
 
-  function changeStatus(id: number, status: RegistrationStatus) {
-    setRegistrations((current) =>
-      current.map((registration) =>
-        registration.id === id ? { ...registration, status } : registration,
-      ),
-    );
+  useEffect(() => {
+    async function loadDashboardData() {
+      setLoading(true);
+      try {
+        const [regsRes, dossiersRes, msgsRes, consRes] = await Promise.all([
+          fetch("/api/registrations", { cache: "no-store" }),
+          fetch("/api/dossiers", { cache: "no-store" }).catch(() => null),
+          fetch("/api/messages", { cache: "no-store" }).catch(() => null),
+          fetch("/api/consultations", { cache: "no-store" }).catch(() => null),
+        ]);
+
+        if (regsRes.ok) {
+          const regsData = await regsRes.json();
+          const list = Array.isArray(regsData.registrations)
+            ? regsData.registrations
+            : [];
+          setRegistrations(
+            list.map((row: Record<string, unknown>) => {
+              const name = String(row.name ?? row.candidate_name ?? "Candidat");
+              const course = String(row.course ?? "Allemand A1.1");
+              const rawStatus = String(row.status ?? "En attente");
+              const status: RegistrationStatus =
+                rawStatus === "Confirmée" || rawStatus === "À contacter"
+                  ? rawStatus
+                  : "En attente";
+
+              return {
+                id: String(row.id ?? ""),
+                name,
+                initials: String(row.initials ?? getInitials(name)),
+                course,
+                level: extractLevel(course, row.level),
+                format: String(row.format ?? "Présentiel"),
+                date: String(row.date ?? row.date_label ?? ""),
+                status,
+              };
+            })
+          );
+        }
+
+        if (dossiersRes && dossiersRes.ok) {
+          const dossiersData = await dossiersRes.json();
+          if (Array.isArray(dossiersData.dossiers)) {
+            setDossiers(
+              dossiersData.dossiers
+                .slice(0, 4)
+                .map((d: Record<string, unknown>) => ({
+                  id: String(d.id ?? ""),
+                  name: String(d.name ?? d.candidate_name ?? "Candidat"),
+                  project: String(d.project ?? d.type ?? "Ausbildung"),
+                  progress: Number(d.progress ?? 50),
+                  status: String(d.status ?? "En cours"),
+                }))
+            );
+          }
+        }
+
+        if (msgsRes && msgsRes.ok) {
+          const msgsData = await msgsRes.json();
+          if (Array.isArray(msgsData.messages)) {
+            setUnreadMessagesCount(
+              msgsData.messages.filter(
+                (m: { unread?: boolean }) => Boolean(m.unread)
+              ).length
+            );
+          }
+        }
+
+        if (consRes && consRes.ok) {
+          const consData = await consRes.json();
+          const list = Array.isArray(consData.consultations)
+            ? consData.consultations
+            : [];
+          setConsultations(
+            list.slice(0, 4).map((c: Record<string, unknown>) => ({
+              id: String(c.id ?? ""),
+              reference: String(c.reference ?? "CONS-000"),
+              candidateName: String(
+                c.candidate_name ?? c.candidateName ?? "Candidat"
+              ),
+              course: String(c.course ?? "Orientation Allemand A1"),
+              dateLabel: String(c.date_label ?? c.date ?? "Aujourd’hui"),
+              timeLabel: String(c.time_label ?? c.time ?? "À planifier"),
+              status: normalizeConsultationStatus(c.status),
+            }))
+          );
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadDashboardData();
+  }, []);
+
+  const statistics = useMemo(() => {
+    const pendingCount = registrations.filter(
+      (r) => r.status === "En attente"
+    ).length;
+
+    return [
+      {
+        label: "Total inscriptions",
+        value: String(registrations.length),
+        description: "Inscriptions enregistrées",
+        icon: Users,
+        tone: "red" as const,
+      },
+      {
+        label: "Nouvelles demandes",
+        value: String(pendingCount),
+        description: "En attente de confirmation",
+        icon: FileText,
+        tone: "gold" as const,
+      },
+      {
+        label: "Dossiers en cours",
+        value: String(dossiers.length),
+        description: "Suivi administratif actif",
+        icon: FolderOpen,
+        tone: "green" as const,
+      },
+      {
+        label: "Messages non lus",
+        value: String(unreadMessagesCount),
+        description: "Boîte de réception",
+        icon: Mail,
+        tone: "pink" as const,
+      },
+    ];
+  }, [registrations, dossiers.length, unreadMessagesCount]);
+
+  const levelsData = useMemo(() => {
+    const total = registrations.length;
+    const counts = { A1: 0, A2: 0, B1: 0, B2: 0 };
+    registrations.forEach((r) => {
+      counts[r.level] += 1;
+    });
+
+    const pct = (val: number) =>
+      total === 0 ? 0 : Math.round((val / total) * 100);
+
+    return [
+      {
+        name: "A1",
+        value: counts.A1,
+        percentage: pct(counts.A1),
+        color: "#e9151d",
+      },
+      {
+        name: "A2",
+        value: counts.A2,
+        percentage: pct(counts.A2),
+        color: "#4a382e",
+      },
+      {
+        name: "B1",
+        value: counts.B1,
+        percentage: pct(counts.B1),
+        color: "#f4b335",
+      },
+      {
+        name: "B2",
+        value: counts.B2,
+        percentage: pct(counts.B2),
+        color: "#e4d1bb",
+      },
+    ];
+  }, [registrations]);
+
+  const visibleRegistrations = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = q
+      ? registrations.filter(
+          (item) =>
+            item.name.toLowerCase().includes(q) ||
+            item.course.toLowerCase().includes(q) ||
+            item.format.toLowerCase().includes(q)
+        )
+      : registrations;
+
+    return list.slice(0, 6);
+  }, [registrations, search]);
+
+  async function changeStatus(id: string, status: RegistrationStatus) {
+    const res = await fetch(`/api/registrations/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+
+    if (res.ok) {
+      setRegistrations((current) =>
+        current.map((registration) =>
+          registration.id === id ? { ...registration, status } : registration
+        )
+      );
+    }
     setOpenedAction(null);
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f1e9] text-[#211f1c] [font-family:Arial,Helvetica,sans-serif]">
-      <header className="mb-6 flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+    <div className="min-h-screen bg-[#f4eee5] text-[#211f1c]">
+      {/* ================= EN-TÊTE ================= */}
+      <header className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">Tableau de bord</h1>
-          <p className="mt-1 text-sm text-[#686158] sm:text-base">Bienvenue, voici l’activité de votre centre.</p>
+          <h1 className="text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">
+            Tableau de bord
+          </h1>
+          <p className="mt-1 text-base text-[#686158]">
+            Bienvenue, voici l’activité de votre centre.
+          </p>
         </div>
 
-        <div className="flex items-center justify-end gap-3">
-          <label className="relative hidden w-[260px] md:block">
-            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#81786f]" />
-            <input type="search" placeholder="Rechercher..." className="h-12 w-full rounded-xl border border-[#e6d8c7] bg-[#fffdf8] pl-11 pr-4 text-sm outline-none focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10" />
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <label className="relative min-w-[240px] flex-1 sm:w-72 sm:flex-none">
+            <Search
+              size={18}
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-[#81786f]"
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Rechercher..."
+              className="h-12 w-full rounded-xl border border-[#e4d1bb] bg-[#fffaf4] pl-11 pr-4 text-sm outline-none focus:border-[#e9151d] focus:ring-4 focus:ring-[#e9151d]/10"
+            />
           </label>
-          <button type="button" className="relative flex h-12 w-12 items-center justify-center rounded-xl border border-[#e6d8c7] bg-[#fffdf8]" aria-label="Notifications">
+
+          <Link
+            href="/admin/registrations"
+            className="relative flex h-12 w-12 items-center justify-center rounded-xl border border-[#e4d1bb] bg-[#fffaf4]"
+            aria-label="Notifications"
+          >
             <Bell size={21} />
-            <span className="absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#df171d] px-1 text-xs font-bold text-white">3</span>
-          </button>
-          <button type="button" className="flex h-12 items-center gap-3 rounded-xl border border-[#e6d8c7] bg-[#fffdf8] px-3 sm:px-4">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#efe4d5] text-sm font-bold">AT</span>
+            <span className="absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#e9151d] px-1 text-xs font-bold text-white">
+              {registrations.filter((r) => r.status === "En attente").length}
+            </span>
+          </Link>
+
+          <button
+            type="button"
+            className="flex h-12 items-center gap-3 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5eadc] text-sm font-bold">
+              AT
+            </span>
             <span className="hidden text-sm font-bold sm:block">Admin TCA</span>
             <ChevronDown size={16} />
           </button>
         </div>
       </header>
 
-      <section className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+      {/* ================= CARTES KPI ================= */}
+      <section className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
         {statistics.map((stat) => {
           const Icon = stat.icon;
-          const iconStyle = stat.tone === "red" ? "bg-[#df171d] text-white" : stat.tone === "pink" ? "bg-[#f9dddd] text-[#df171d]" : "bg-[#faeedb] text-[#6b431d]";
+          const iconStyle =
+            stat.tone === "red"
+              ? "bg-[#e9151d] text-white"
+              : stat.tone === "gold"
+              ? "bg-[#fbecd5] text-[#704419]"
+              : stat.tone === "green"
+              ? "bg-[#e4f3df] text-[#267329]"
+              : "bg-[#f7d8da] text-[#e9151d]";
+
           return (
-            <article key={stat.label} className="flex min-h-32 items-center gap-5 rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-5 shadow-[0_8px_30px_rgba(37,31,27,0.05)]">
-              <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl ${iconStyle}`}><Icon size={30} /></div>
+            <article
+              key={stat.label}
+              className="flex min-h-28 items-center gap-4 rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_10px_28px_rgba(73,54,41,.07)]"
+            >
+              <div
+                className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${iconStyle}`}
+              >
+                <Icon size={26} />
+              </div>
               <div>
-                <p className="text-sm font-bold">{stat.label}</p>
-                <p className="mt-1 text-3xl font-extrabold leading-none">{stat.value}</p>
-                <p className="mt-2 text-xs leading-5 text-[#686158]">{stat.description}</p>
+                <p className="text-sm font-bold text-[#211f1c]">{stat.label}</p>
+                <p className="mt-1 text-3xl font-extrabold leading-none">
+                  {loading ? "—" : stat.value}
+                </p>
+                <p className="mt-2 text-xs text-[#685b51]">
+                  {stat.description}
+                </p>
               </div>
             </article>
           );
         })}
       </section>
 
-      <section className="mt-5 grid gap-5 2xl:grid-cols-[1.65fr_1fr]">
-        <article className="rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-5 shadow-[0_8px_30px_rgba(37,31,27,0.05)]">
+      {/* ================= GRAPHIQUES ================= */}
+      <section className="mt-4 grid gap-4 2xl:grid-cols-[1.65fr_1fr]">
+        <article className="rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_10px_30px_rgba(77,55,36,.06)]">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 className="flex items-center gap-3 text-xl font-extrabold"><TrendingUp size={23} className="text-[#df171d]" />Évolution des inscriptions</h2>
-            <div className="flex items-center gap-4 text-xs text-[#686158]"><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[#df171d]" />Inscriptions</span><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[#e7aa18]" />Nouvelles demandes</span></div>
+            <h2 className="flex items-center gap-3 text-xl font-extrabold">
+              <TrendingUp size={22} className="text-[#e9151d]" />
+              Évolution des inscriptions
+            </h2>
+            <div className="flex items-center gap-4 text-xs text-[#686158]">
+              <span className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#e9151d]" />
+                Inscriptions
+              </span>
+              <span className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#f4b335]" />
+                Nouvelles demandes
+              </span>
+            </div>
           </div>
+
           <div className="mt-5 h-[275px]">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={evolutionData} margin={{ top: 10, right: 10, bottom: 0, left: -20 }}>
-                <CartesianGrid vertical={false} stroke="#eadfd2" strokeDasharray="3 3" />
-                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "#686158", fontSize: 12 }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fill: "#686158", fontSize: 12 }} />
-                <Tooltip contentStyle={{ background: "#fffdf8", border: "1px solid #e6d8c7", borderRadius: 12 }} />
-                <Bar dataKey="inscriptions" fill="#df171d" radius={[5, 5, 0, 0]} maxBarSize={42} />
-                <Line type="monotone" dataKey="demandes" stroke="#e7aa18" strokeWidth={3} dot={{ r: 4, fill: "#e7aa18", stroke: "#fffdf8", strokeWidth: 2 }} />
+              <ComposedChart
+                data={evolutionData}
+                margin={{ top: 10, right: 10, bottom: 0, left: -20 }}
+              >
+                <CartesianGrid
+                  vertical={false}
+                  stroke="#eadbc9"
+                  strokeDasharray="3 3"
+                />
+                <XAxis
+                  dataKey="month"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: "#686158", fontSize: 12 }}
+                />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: "#686158", fontSize: 12 }}
+                />
+                <Tooltip
+                  contentStyle={{
+                    background: "#fffaf4",
+                    border: "1px solid #e4d1bb",
+                    borderRadius: 12,
+                  }}
+                />
+                <Bar
+                  dataKey="inscriptions"
+                  fill="#e9151d"
+                  radius={[5, 5, 0, 0]}
+                  maxBarSize={42}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="demandes"
+                  stroke="#f4b335"
+                  strokeWidth={3}
+                  dot={{
+                    r: 4,
+                    fill: "#f4b335",
+                    stroke: "#fffaf4",
+                    strokeWidth: 2,
+                  }}
+                />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
         </article>
 
-        <article className="rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-5 shadow-[0_8px_30px_rgba(37,31,27,0.05)]">
+        <article className="rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_10px_30px_rgba(77,55,36,.06)]">
           <h2 className="text-xl font-extrabold">Répartition par niveau</h2>
           <div className="mt-3 grid items-center gap-4 sm:grid-cols-[1fr_175px] 2xl:grid-cols-1">
             <div className="relative h-[230px]">
-              <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={levelsData} dataKey="value" innerRadius={62} outerRadius={98} paddingAngle={1} stroke="#fffdf8" strokeWidth={2}>{levelsData.map((level) => <Cell key={level.name} fill={level.color} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"><strong className="text-2xl">1 248</strong><span className="text-xs text-[#686158]">inscriptions</span></div>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={
+                      registrations.length > 0
+                        ? levelsData
+                        : [
+                            {
+                              name: "Aucune",
+                              value: 1,
+                              percentage: 0,
+                              color: "#eadbc9",
+                            },
+                          ]
+                    }
+                    dataKey="value"
+                    innerRadius={62}
+                    outerRadius={98}
+                    paddingAngle={1}
+                    stroke="#fffaf4"
+                    strokeWidth={2}
+                  >
+                    {(registrations.length > 0
+                      ? levelsData
+                      : [
+                          {
+                            name: "Aucune",
+                            value: 1,
+                            percentage: 0,
+                            color: "#eadbc9",
+                          },
+                        ]
+                    ).map((level) => (
+                      <Cell key={level.name} fill={level.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <strong className="text-2xl font-extrabold">
+                  {registrations.length}
+                </strong>
+                <span className="text-xs text-[#686158]">inscriptions</span>
+              </div>
             </div>
-            <div className="space-y-4">{levelsData.map((level) => <div key={level.name} className="flex items-center justify-between gap-4"><span className="flex items-center gap-2 text-sm font-bold"><span className="h-3 w-3 rounded-full" style={{ backgroundColor: level.color }} />{level.name}</span><span className="text-sm"><strong>{level.percentage}%</strong> <span className="text-[#686158]">({level.value})</span></span></div>)}</div>
+
+            <div className="space-y-4">
+              {levelsData.map((level) => (
+                <div
+                  key={level.name}
+                  className="flex items-center justify-between gap-4"
+                >
+                  <span className="flex items-center gap-2 text-sm font-bold">
+                    <span
+                      className="h-3 w-3 rounded-full"
+                      style={{ backgroundColor: level.color }}
+                    />
+                    {level.name}
+                  </span>
+                  <span className="text-sm">
+                    <strong>{level.percentage}%</strong>{" "}
+                    <span className="text-[#686158]">({level.value})</span>
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         </article>
       </section>
 
-      <section className="mt-5 grid gap-5 2xl:grid-cols-[1.65fr_1fr]">
-        <article className="overflow-hidden rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] shadow-[0_8px_30px_rgba(37,31,27,0.05)]">
+      {/* ================= INSCRIPTIONS + WIDGETS LATÉRAUX ================= */}
+      <section className="mt-4 grid gap-4 2xl:grid-cols-[1.65fr_1fr]">
+        <article className="min-w-0 overflow-hidden rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] shadow-[0_10px_30px_rgba(77,55,36,.06)]">
           <div className="flex items-center justify-between border-b border-[#e6d8c7] px-5 py-4">
-            <h2 className="flex items-center gap-3 text-xl font-extrabold"><Users size={23} className="text-[#df171d]" />Inscriptions récentes</h2>
-            <Link href="/admin/registrations" className="rounded-lg border border-[#df171d] px-4 py-2 text-xs font-bold text-[#df171d] hover:bg-[#df171d] hover:text-white">Voir toutes</Link>
+            <h2 className="flex items-center gap-3 text-xl font-extrabold">
+              <Users size={22} className="text-[#e9151d]" />
+              Inscriptions récentes
+            </h2>
+            <Link
+              href="/admin/registrations"
+              className="rounded-lg border border-[#df171d] px-4 py-2 text-xs font-bold text-[#df171d] transition hover:bg-[#df171d] hover:text-white"
+            >
+              Voir toutes
+            </Link>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-sm">
-              <thead className="bg-[#f3ece3] text-[#686158]"><tr><th className="px-5 py-3">Nom</th><th className="px-5 py-3">Formation</th><th className="px-5 py-3">Format</th><th className="px-5 py-3">Date</th><th className="px-5 py-3">Statut</th><th className="px-5 py-3">Action</th></tr></thead>
-              <tbody>
-                {registrations.map((registration, index) => (
-                  <tr key={registration.id} className="border-t border-[#eee4d8] hover:bg-[#fbf7f0]">
-                    <td className="px-5 py-3 font-bold">{registration.name}</td>
-                    <td className="px-5 py-3">{registration.course}</td>
-                    <td className="px-5 py-3">{registration.format}</td>
-                    <td className="px-5 py-3">{registration.date}</td>
-                    <td className="px-5 py-3"><StatusBadge status={registration.status} /></td>
-                    <td className="relative px-5 py-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => setOpenedAction((current) => current === registration.id ? null : registration.id)}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-[#efe4d5]"
-                        aria-label={`Modifier le statut de ${registration.name}`}
-                        aria-expanded={openedAction === registration.id}
-                      >
-                        <MoreHorizontal size={20} />
-                      </button>
 
-                      {openedAction === registration.id && (
-                        <div
-                          className={`absolute right-5 z-30 w-48 overflow-hidden rounded-xl border border-[#e6d8c7] bg-[#fffdf8] p-1.5 text-left shadow-[0_14px_35px_rgba(37,31,27,0.18)] ${
-                            index >= registrations.length - 2 ? "bottom-11" : "top-11"
-                          }`}
-                        >
-                          <p className="px-3 pb-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#8b8178]">
-                            Modifier le statut
-                          </p>
-                          <StatusAction
-                            label="Confirmée"
-                            color="bg-[#29944f]"
-                            active={registration.status === "Confirmée"}
-                            onClick={() => changeStatus(registration.id, "Confirmée")}
-                          />
-                          <StatusAction
-                            label="En attente"
-                            color="bg-[#e7aa18]"
-                            active={registration.status === "En attente"}
-                            onClick={() => changeStatus(registration.id, "En attente")}
-                          />
-                          <StatusAction
-                            label="À contacter"
-                            color="bg-[#df171d]"
-                            active={registration.status === "À contacter"}
-                            onClick={() => changeStatus(registration.id, "À contacter")}
-                          />
-                        </div>
-                      )}
-                    </td>
+          {loading ? (
+            <div className="flex items-center justify-center gap-2 py-14 text-sm text-[#686158]">
+              <Loader2 className="animate-spin text-[#df171d]" size={19} />
+              Chargement des inscriptions...
+            </div>
+          ) : (
+            <div className="overflow-x-auto px-2 pb-2 pt-2">
+              <table className="w-full min-w-[850px] table-fixed text-left text-sm xl:min-w-0">
+                <thead className="bg-[#f2e6d7] text-[#51473f]">
+                  <tr>
+                    <th className="w-[24%] rounded-l-xl px-3 py-2.5">Nom</th>
+                    <th className="w-[20%] px-3 py-2.5">Formation</th>
+                    <th className="w-[14%] px-3 py-2.5">Format</th>
+                    <th className="w-[15%] px-3 py-2.5">Date</th>
+                    <th className="w-[17%] px-3 py-2.5">Statut</th>
+                    <th className="w-12 rounded-r-xl px-2 py-2.5 text-center">
+                      Action
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+
+                <tbody>
+                  {visibleRegistrations.map((registration, index) => (
+                    <tr
+                      key={registration.id}
+                      className={`border-b border-[#dfcebb] transition ${getRowColor(
+                        registration.status,
+                        index
+                      )}`}
+                    >
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${getAvatarColor(
+                              registration.status
+                            )}`}
+                          >
+                            {registration.initials}
+                          </span>
+                          <span className="truncate font-bold">
+                            {registration.name}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="truncate px-3 py-3">
+                        {registration.course}
+                      </td>
+                      <td className="truncate px-3 py-3">
+                        {registration.format}
+                      </td>
+                      <td className="truncate px-3 py-3">
+                        {registration.date}
+                      </td>
+                      <td className="px-3 py-3">
+                        <StatusBadge status={registration.status} />
+                      </td>
+                      <td className="relative px-2 py-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenedAction((current) =>
+                              current === registration.id
+                                ? null
+                                : registration.id
+                            )
+                          }
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#efe4d5]"
+                          aria-label={`Modifier le statut de ${registration.name}`}
+                          aria-expanded={openedAction === registration.id}
+                        >
+                          <MoreVertical size={19} />
+                        </button>
+
+                        {openedAction === registration.id && (
+                          <div
+                            className={`absolute right-5 z-30 w-48 overflow-hidden rounded-xl border border-[#e4d1bb] bg-[#fffaf4] p-1.5 text-left shadow-[0_14px_35px_rgba(37,31,27,.18)] ${
+                              index >= visibleRegistrations.length - 2
+                                ? "bottom-11"
+                                : "top-11"
+                            }`}
+                          >
+                            <p className="px-3 pb-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#8b8178]">
+                              Modifier le statut
+                            </p>
+                            <StatusAction
+                              label="Confirmée"
+                              color="bg-[#29944f]"
+                              active={registration.status === "Confirmée"}
+                              onClick={() =>
+                                changeStatus(registration.id, "Confirmée")
+                              }
+                            />
+                            <StatusAction
+                              label="En attente"
+                              color="bg-[#e7aa18]"
+                              active={registration.status === "En attente"}
+                              onClick={() =>
+                                changeStatus(registration.id, "En attente")
+                              }
+                            />
+                            <StatusAction
+                              label="À contacter"
+                              color="bg-[#df171d]"
+                              active={registration.status === "À contacter"}
+                              onClick={() =>
+                                changeStatus(registration.id, "À contacter")
+                              }
+                            />
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {visibleRegistrations.length === 0 && (
+                <div className="py-10 text-center text-sm text-[#686158]">
+                  Aucune inscription récente.
+                </div>
+              )}
+            </div>
+          )}
         </article>
 
-        <div className="space-y-5">
-          <article className="rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-5 shadow-[0_8px_30px_rgba(37,31,27,0.05)]">
-            <div className="flex items-center justify-between gap-3"><h2 className="flex items-center gap-3 text-xl font-extrabold"><CalendarDays size={22} className="text-[#df171d]" />Prochains événements</h2><Link href="/admin/events" className="rounded-lg bg-[#df171d] px-4 py-2 text-xs font-bold text-white">Ajouter</Link></div>
-            <div className="mt-4 divide-y divide-[#e6d8c7]">{events.map((event) => <div key={event.day} className="flex items-center gap-3 py-3"><div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-[#fbf0e6]"><strong className="text-lg leading-none text-[#df171d]">{event.day}</strong><span className="mt-1 text-[9px] font-bold text-[#686158]">{event.month}</span></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{event.title}</p><div className="mt-2 flex flex-wrap gap-3 text-xs text-[#686158]"><span className="flex items-center gap-1"><Clock3 size={13} />{event.time}</span><span className="flex items-center gap-1"><MapPin size={13} />{event.location}</span></div></div><span className="rounded-lg bg-[#f9dddd] px-2.5 py-1 text-xs font-bold text-[#bd1117]">{event.registrations} inscrits</span></div>)}</div>
+        <div className="space-y-4">
+          <article className="rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_10px_30px_rgba(77,55,36,.06)]">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-3 text-xl font-extrabold">
+                <CalendarClock size={22} className="text-[#e9151d]" />
+                Consultations récentes
+              </h2>
+              <Link
+                href="/admin/consultations"
+                className="rounded-lg border border-[#df171d] px-4 py-2 text-xs font-bold text-[#df171d] transition hover:bg-[#df171d] hover:text-white"
+              >
+                Voir toutes
+              </Link>
+            </div>
+
+            <div className="mt-4 divide-y divide-[#eadbc9]">
+              {consultations.length === 0 ? (
+                <p className="py-4 text-xs text-[#686158]">
+                  Aucune consultation enregistrée pour le moment.
+                </p>
+              ) : (
+                consultations.map((consultation) => (
+                  <div
+                    key={consultation.id}
+                    className="flex items-center justify-between gap-3 py-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold">
+                        {consultation.candidateName}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-[#686158]">
+                        {consultation.course} · {consultation.dateLabel} (
+                        {consultation.timeLabel})
+                      </p>
+                    </div>
+                    <ConsultationBadge status={consultation.status} />
+                  </div>
+                ))
+              )}
+            </div>
           </article>
 
-          <article className="rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-5 shadow-[0_8px_30px_rgba(37,31,27,0.05)]">
-            <div className="flex items-center justify-between"><h2 className="flex items-center gap-3 text-xl font-extrabold"><FileText size={22} className="text-[#df171d]" />Demandes de dossier</h2><Link href="/admin/dossiers" className="text-xs font-bold text-[#df171d]">Voir toutes</Link></div>
-            <div className="mt-4 space-y-4">{dossiers.map((dossier) => <div key={dossier.name} className="grid grid-cols-[1.2fr_1fr_1fr] items-center gap-3 text-xs"><div><p className="font-bold">{dossier.name}</p><p className="mt-1 text-[#686158]">{dossier.project}</p></div><div className="flex items-center gap-2"><div className="h-2 flex-1 overflow-hidden rounded-full bg-[#e8ded2]"><div className="h-full rounded-full bg-[#df171d]" style={{ width: `${dossier.progress}%` }} /></div><span>{dossier.progress}%</span></div><DossierBadge status={dossier.status} /></div>)}</div>
+          <article className="rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_10px_30px_rgba(77,55,36,.06)]">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-3 text-xl font-extrabold">
+                <FileText size={22} className="text-[#e9151d]" />
+                Demandes de dossier
+              </h2>
+              <Link
+                href="/admin/dossiers"
+                className="text-xs font-bold text-[#df171d] hover:underline"
+              >
+                Voir toutes
+              </Link>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              {dossiers.length === 0 ? (
+                <p className="text-xs text-[#686158]">
+                  Aucun dossier enregistré pour le moment.
+                </p>
+              ) : (
+                dossiers.map((dossier) => (
+                  <div
+                    key={dossier.id}
+                    className="grid grid-cols-[1.2fr_1fr_1fr] items-center gap-3 text-xs"
+                  >
+                    <div>
+                      <p className="font-bold">{dossier.name}</p>
+                      <p className="mt-1 text-[#686158]">{dossier.project}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#e4ddd4]">
+                        <div
+                          className="h-full rounded-full bg-[#e9151d]"
+                          style={{ width: `${dossier.progress}%` }}
+                        />
+                      </div>
+                      <span className="font-bold">{dossier.progress}%</span>
+                    </div>
+                    <DossierBadge status={dossier.status} />
+                  </div>
+                ))
+              )}
+            </div>
           </article>
         </div>
       </section>
@@ -260,8 +790,63 @@ export default function AdminDashboardPage() {
 }
 
 function StatusBadge({ status }: { status: RegistrationStatus }) {
-  const style = status === "Confirmée" ? "bg-[#e4f4e8] text-[#24723d]" : status === "En attente" ? "bg-[#fff1c9] text-[#946b00]" : "bg-[#fde1df] text-[#bd1117]";
-  return <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold ${style}`}><span className="h-2 w-2 rounded-full bg-current" />{status}</span>;
+  const style =
+    status === "Confirmée"
+      ? "bg-[#e4f4e8] text-[#24723d]"
+      : status === "En attente"
+      ? "bg-[#fff1c9] text-[#946b00]"
+      : "bg-[#fde1df] text-[#bd1117]";
+
+  return (
+    <span
+      className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${style}`}
+    >
+      {status}
+    </span>
+  );
+}
+
+function ConsultationBadge({ status }: { status: ConsultationStatus }) {
+  const style =
+    status === "Confirmée"
+      ? "bg-[#e4f4e8] text-[#24723d]"
+      : status === "En attente"
+      ? "bg-[#fff1c9] text-[#946b00]"
+      : status === "À contacter"
+      ? "bg-[#fde1df] text-[#bd1117]"
+      : "bg-[#ebe7e2] text-[#686158]";
+
+  return (
+    <span
+      className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${style}`}
+    >
+      {status}
+    </span>
+  );
+}
+
+function getRowColor(status: RegistrationStatus, index: number) {
+  if (status === "Confirmée") {
+    return index % 2 === 0
+      ? "bg-[#edf7ee] hover:bg-[#dff0e2]"
+      : "bg-[#e6f2e8] hover:bg-[#d9ebdc]";
+  }
+
+  if (status === "En attente") {
+    return index % 2 === 0
+      ? "bg-[#fff6dc] hover:bg-[#f9edc8]"
+      : "bg-[#fcedcf] hover:bg-[#f5e2bb]";
+  }
+
+  return index % 2 === 0
+    ? "bg-[#fdebea] hover:bg-[#f8ddda]"
+    : "bg-[#f8e2df] hover:bg-[#f2d4d0]";
+}
+
+function getAvatarColor(status: RegistrationStatus) {
+  if (status === "Confirmée") return "bg-[#cfe9d4] text-[#24723d]";
+  if (status === "En attente") return "bg-[#f7dfa3] text-[#815b00]";
+  return "bg-[#f4c9c5] text-[#a91218]";
 }
 
 function StatusAction({
@@ -280,7 +865,7 @@ function StatusAction({
       type="button"
       onClick={onClick}
       className={`flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-bold transition ${
-        active ? "bg-[#efe4d5]" : "hover:bg-[#fbf7f0]"
+        active ? "bg-[#eadbc9]" : "hover:bg-[#f8eee1]"
       }`}
     >
       <span className={`h-2.5 w-2.5 rounded-full ${color}`} />
@@ -291,6 +876,18 @@ function StatusAction({
 }
 
 function DossierBadge({ status }: { status: string }) {
-  const style = status === "Presque prêt" ? "bg-[#e4f4e8] text-[#24723d]" : status === "En cours" ? "bg-[#fff1c9] text-[#946b00]" : "bg-[#fde1df] text-[#bd1117]";
-  return <span className={`justify-self-end rounded-full px-3 py-1 text-center text-[11px] font-bold ${style}`}>{status}</span>;
+  const style =
+    status === "Presque prêt"
+      ? "bg-[#e4f4e8] text-[#24723d]"
+      : status === "En cours"
+      ? "bg-[#fff1c9] text-[#946b00]"
+      : "bg-[#fde1df] text-[#bd1117]";
+
+  return (
+    <span
+      className={`justify-self-end whitespace-nowrap rounded-full px-3 py-1 text-center text-[11px] font-bold ${style}`}
+    >
+      {status}
+    </span>
+  );
 }

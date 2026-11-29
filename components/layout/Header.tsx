@@ -35,10 +35,7 @@ const navigation = [
     label: "Consultation",
     href: "/consultation",
   },
-  {
-    label: "Événements",
-    href: "/events",
-  },
+
   {
     label: "Préparation dossier",
     href: "/preparation-dossier",

@@ -2,7 +2,6 @@
 
 import React, { useState, type FormEvent, type ChangeEvent } from "react";
 import Image from "next/image";
-// Import correct du layout global depuis ton arborescence
 import SiteLayout from "@/components/layout/(site)/layout";
 import {
   Headset,
@@ -17,6 +16,7 @@ import {
   ArrowRight,
   ChevronDown,
   CheckCircle2,
+  Loader2,
 } from "lucide-react";
 
 interface ConsultationFormData {
@@ -36,7 +36,9 @@ export default function ConsultationPage() {
     message: "",
   });
 
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string>("");
 
   const handleChange = (
     e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -48,18 +50,61 @@ export default function ConsultationPage() {
     }));
   };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    console.log("Données envoyées :", formData);
-    setIsSubmitted(true);
-    setTimeout(() => setIsSubmitted(false), 5000);
+    setErrorMsg("");
+    setIsSubmitting(true);
+
+    try {
+      const level = formData.germanLevel || "A1";
+      const response = await fetch("/api/consultations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          candidateName: formData.fullName.trim(),
+          email: formData.email.trim(),
+          phone: formData.phone.trim(),
+          level,
+          course:
+            level === "debutant"
+              ? "Orientation Débutant (A0)"
+              : `Orientation Allemand ${level}`,
+          message: formData.message.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || "Une erreur est survenue lors de l'envoi."
+        );
+      }
+
+      setIsSubmitted(true);
+      setFormData({
+        fullName: "",
+        email: "",
+        phone: "",
+        germanLevel: "",
+        message: "",
+      });
+      setTimeout(() => setIsSubmitted(false), 6000);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Impossible d'envoyer votre demande."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    // On englobe toute la page avec le layout pour afficher Header, Footer et WhatsApp
     <SiteLayout>
-      <section className="relative overflow-hidden bg-[#FCF6F2] text-[#211f1c] selection:bg-[#df171d] selection:text-white">
-        {/* Formes décoratives abstraites en arrière-plan (SVG) */}
+      <section className="relative min-h-screen overflow-hidden bg-[#f6f1e9] text-[#211f1c] selection:bg-[#df171d] selection:text-white">
+        {/* Formes décoratives abstraites en arrière-plan */}
         <svg
           className="pointer-events-none absolute inset-0 h-full w-full"
           viewBox="0 0 1440 800"
@@ -72,8 +117,8 @@ export default function ConsultationPage() {
           />
           <path
             d="M0 150 Q 400 50, 750 380 T 1440 500 L 1440 800 L 0 800 Z"
-            fill="#F8EAE2"
-            opacity="0.55"
+            fill="#fbf2e5"
+            opacity="0.7"
           />
           <path
             d="M1150 800 Q 1300 760, 1460 720 L 1460 820 Z"
@@ -85,67 +130,59 @@ export default function ConsultationPage() {
           <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12">
             {/* COLONNE GAUCHE : Titre, Sous-titre & Avantages */}
             <div className="lg:col-span-5 lg:pt-4">
-              {/* Badge pilule */}
-              <div className="mb-6 inline-flex items-center gap-2.5 rounded-full bg-[#f8e8e5] px-4 py-2 text-xs font-bold tracking-wider text-[#df171d] uppercase">
+              <div className="mb-6 inline-flex items-center gap-2.5 rounded-full border border-[#e6d8c7] bg-[#fffdf8] px-4 py-2 text-xs font-bold tracking-wider text-[#df171d] uppercase shadow-xs">
                 <Headset className="h-4 w-4 stroke-[2.2]" />
                 <span>CONSULTATION PERSONNALISÉE</span>
               </div>
 
-              {/* Titre principal Serif */}
-              <h1 className="font-serif text-5xl leading-[1.08] font-bold tracking-tight text-[#1E2235] sm:text-6xl">
-                Prenez votre
+              <h1 className="font-serif text-5xl leading-[1.08] font-bold tracking-tight text-[#211f1c] sm:text-6xl">
+                Prenez votre{" "}
                 <span className="mt-1 block text-[#df171d]">consultation</span>
               </h1>
 
-              {/* Description */}
-              <p className="mt-6 max-w-md text-base leading-relaxed text-[#463b33]">
+              <p className="mt-6 max-w-md text-lg leading-8 text-[#686158]">
                 Bénéficiez d&apos;un accompagnement personnalisé avec nos
                 experts pour choisir le meilleur parcours d&apos;apprentissage.
               </p>
 
-              {/* Trait rouge décoratif */}
               <div className="mt-4 h-1 w-20 rounded-full bg-[#df171d]" />
 
-              {/* Liste des 3 avantages */}
               <div className="mt-10 space-y-6">
-                {/* Item 1 */}
                 <div className="flex items-center gap-4">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#f8e8e5] text-[#df171d]">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#e6d8c7] bg-[#fffdf8] text-[#df171d] shadow-xs">
                     <UserCheck className="h-6 w-6 stroke-[2]" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-[#1E2235]">
+                    <h2 className="font-serif text-lg font-bold text-[#211f1c]">
                       Conseils personnalisés
-                    </h3>
-                    <p className="text-sm text-[#5a4d43]">par nos experts</p>
+                    </h2>
+                    <p className="text-sm text-[#686158]">par nos experts</p>
                   </div>
                 </div>
 
-                {/* Item 2 */}
                 <div className="flex items-center gap-4">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#f8e8e5] text-[#df171d]">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#e6d8c7] bg-[#fffdf8] text-[#e7aa18] shadow-xs">
                     <Heart className="h-6 w-6 stroke-[2]" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-[#1E2235]">
+                    <h2 className="font-serif text-lg font-bold text-[#211f1c]">
                       Orientation adaptée
-                    </h3>
-                    <p className="text-sm text-[#5a4d43]">
+                    </h2>
+                    <p className="text-sm text-[#686158]">
                       à votre niveau et vos objectifs
                     </p>
                   </div>
                 </div>
 
-                {/* Item 3 */}
                 <div className="flex items-center gap-4">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#f8e8e5] text-[#df171d]">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#e6d8c7] bg-[#fffdf8] text-[#df171d] shadow-xs">
                     <Send className="h-6 w-6 stroke-[2]" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-[#1E2235]">
+                    <h2 className="font-serif text-lg font-bold text-[#211f1c]">
                       Un accompagnement
-                    </h3>
-                    <p className="text-sm text-[#5a4d43]">à chaque étape</p>
+                    </h2>
+                    <p className="text-sm text-[#686158]">à chaque étape</p>
                   </div>
                 </div>
               </div>
@@ -153,34 +190,28 @@ export default function ConsultationPage() {
 
             {/* COLONNE DROITE : Image en arc + Formulaire superposé */}
             <div className="relative lg:col-span-7">
-              {/* Visuel photo encadré par un arc rouge */}
               <div className="relative mx-auto ml-auto w-full max-w-2xl">
                 <div className="relative h-[300px] overflow-hidden rounded-bl-[140px] border-b-[10px] border-l-[10px] border-[#df171d] bg-[#fffdf8] shadow-xl sm:h-[360px] sm:rounded-bl-[180px]">
-                  {/* 
-                    UTILISATION DE TON IMAGE LOCALE
-                    Assure-toi que l'image est bien à : /public/images/logo-tca.png
-                  */}
                   <Image
-                    src="/images/image.png" // Chemin de ton image locale
+                    src="/images/image.png"
                     alt="Conseillère Tunisian Careers Academy en entretien"
                     fill
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 70vw, 60vw"
                     className="h-full w-full object-cover object-center"
-                    priority={true} // Charge l'image en priorité
+                    priority={true}
                   />
 
-                  {/* Badge mural TCA superposé */}
-                  <div className="pointer-events-none absolute top-6 right-8 hidden items-center gap-2 rounded-xl border border-[#e6d8c7] bg-[#fffdf8]/90 px-3.5 py-2 shadow-sm backdrop-blur-xs sm:flex">
+                  <div className="pointer-events-none absolute top-6 right-8 hidden items-center gap-2 rounded-xl border border-[#e6d8c7] bg-[#fffdf8]/95 px-3.5 py-2 shadow-sm backdrop-blur sm:flex">
                     <div className="relative h-8 w-8">
                       <Image
-                        src="/images/logo-tca.png" // Réutilise le même logo pour le badge
+                        src="/images/logo-tca.png"
                         alt="Logo TCA"
                         fill
                         sizes="32px"
                         className="object-contain"
                       />
                     </div>
-                    <div className="text-[10px] leading-tight font-bold tracking-wider text-[#251f1b]">
+                    <div className="text-[10px] leading-tight font-bold tracking-wider text-[#211f1c]">
                       TUNISIAN CAREERS
                       <br />
                       <span className="text-[#df171d]">ACADEMY</span>
@@ -189,29 +220,26 @@ export default function ConsultationPage() {
                 </div>
               </div>
 
-              {/* CARTE DU FORMULAIRE (Superposée sur le bas de l'image) */}
               <div
                 id="formulaire"
-                className="relative z-10 mx-auto -mt-16 max-w-xl rounded-3xl border border-[#e6d8c7]/60 bg-[#fffdf8] p-6 shadow-[0_20px_50px_rgba(37,31,27,0.1)] sm:-mt-20 sm:p-9 lg:mr-6"
+                className="relative z-10 mx-auto -mt-16 max-w-xl rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-6 shadow-xl sm:-mt-20 sm:p-9 lg:mr-6"
               >
-                {/* En-tête de la carte formulaire */}
-                <div className="mb-7 flex items-center gap-4">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#f8e8e5] text-[#df171d]">
+                <div className="mb-7 flex items-center gap-4 border-b border-[#e6d8c7] pb-5">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#fbf2e5] text-[#df171d]">
                     <Headset className="h-7 w-7 stroke-[2]" />
                   </div>
                   <div>
-                    <h2 className="text-xl font-bold text-[#1E2235] sm:text-2xl">
+                    <h2 className="font-serif text-xl font-bold text-[#211f1c] sm:text-2xl">
                       Réservez votre consultation
                     </h2>
-                    <p className="mt-0.5 text-xs text-[#5a4d43] sm:text-sm">
+                    <p className="mt-0.5 text-xs text-[#686158] sm:text-sm">
                       Remplissez le formulaire, nous vous contacterons rapidement
                     </p>
                   </div>
                 </div>
 
-                {/* Message de confirmation après soumission */}
                 {isSubmitted && (
-                  <div className="mb-5 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+                  <div className="mb-5 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900">
                     <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
                     <span>
                       Votre demande de consultation a bien été envoyée ! Un
@@ -220,13 +248,16 @@ export default function ConsultationPage() {
                   </div>
                 )}
 
-                {/* Formulaire */}
+                {errorMsg && (
+                  <div className="mb-5 rounded-xl border border-[#df171d]/25 bg-[#df171d]/5 p-4 text-sm text-[#bd1117]">
+                    {errorMsg}
+                  </div>
+                )}
+
                 <form onSubmit={handleSubmit} className="space-y-4">
-                  {/* Ligne 1 : Nom complet & Email */}
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {/* Nom complet */}
                     <div className="relative">
-                      <Users className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#251f1b]" />
+                      <Users className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#686158]" />
                       <input
                         type="text"
                         name="fullName"
@@ -234,13 +265,12 @@ export default function ConsultationPage() {
                         value={formData.fullName}
                         onChange={handleChange}
                         placeholder="Nom complet *"
-                        className="w-full rounded-xl border border-[#e6d8c7] bg-[#FAF7F5] py-3 pr-4 pl-10 text-sm text-[#211f1c] placeholder-gray-500 transition outline-none focus:border-[#df171d] focus:bg-white focus:ring-2 focus:ring-[#df171d]/15"
+                        className="w-full rounded-xl border border-[#e6d8c7] bg-[#fffdf8] py-3 pr-4 pl-10 text-sm text-[#211f1c] placeholder-[#9b9186] transition outline-none hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                       />
                     </div>
 
-                    {/* Adresse e-mail */}
                     <div className="relative">
-                      <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#251f1b]" />
+                      <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#686158]" />
                       <input
                         type="email"
                         name="email"
@@ -248,16 +278,14 @@ export default function ConsultationPage() {
                         value={formData.email}
                         onChange={handleChange}
                         placeholder="Adresse e-mail *"
-                        className="w-full rounded-xl border border-[#e6d8c7] bg-[#FAF7F5] py-3 pr-4 pl-10 text-sm text-[#211f1c] placeholder-gray-500 transition outline-none focus:border-[#df171d] focus:bg-white focus:ring-2 focus:ring-[#df171d]/15"
+                        className="w-full rounded-xl border border-[#e6d8c7] bg-[#fffdf8] py-3 pr-4 pl-10 text-sm text-[#211f1c] placeholder-[#9b9186] transition outline-none hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                       />
                     </div>
                   </div>
 
-                  {/* Ligne 2 : Téléphone & Niveau d'allemand */}
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {/* Numéro de téléphone */}
                     <div className="relative">
-                      <Phone className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#251f1b]" />
+                      <Phone className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#686158]" />
                       <input
                         type="tel"
                         name="phone"
@@ -265,18 +293,17 @@ export default function ConsultationPage() {
                         value={formData.phone}
                         onChange={handleChange}
                         placeholder="Numéro de téléphone *"
-                        className="w-full rounded-xl border border-[#e6d8c7] bg-[#FAF7F5] py-3 pr-4 pl-10 text-sm text-[#211f1c] placeholder-gray-500 transition outline-none focus:border-[#df171d] focus:bg-white focus:ring-2 focus:ring-[#df171d]/15"
+                        className="w-full rounded-xl border border-[#e6d8c7] bg-[#fffdf8] py-3 pr-4 pl-10 text-sm text-[#211f1c] placeholder-[#9b9186] transition outline-none hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                       />
                     </div>
 
-                    {/* Niveau d'allemand */}
                     <div className="relative">
-                      <GraduationCap className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#251f1b]" />
+                      <GraduationCap className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#686158]" />
                       <select
                         name="germanLevel"
                         value={formData.germanLevel}
                         onChange={handleChange}
-                        className="w-full appearance-none rounded-xl border border-[#e6d8c7] bg-[#FAF7F5] py-3 pr-9 pl-10 text-sm text-[#211f1c] transition outline-none focus:border-[#df171d] focus:bg-white focus:ring-2 focus:ring-[#df171d]/15"
+                        className="w-full appearance-none rounded-xl border border-[#e6d8c7] bg-[#fffdf8] py-3 pr-9 pl-10 text-sm text-[#211f1c] transition outline-none hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                       >
                         <option value="" disabled>
                           Votre niveau d&apos;allemand
@@ -288,32 +315,40 @@ export default function ConsultationPage() {
                         <option value="B2">B2 - Avancé</option>
                         <option value="C1">C1 - Autonome</option>
                       </select>
-                      <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-gray-500" />
+                      <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-[#686158]" />
                     </div>
                   </div>
 
-                  {/* Ligne 3 : Message facultatif */}
                   <div className="relative">
-                    <MessageSquare className="pointer-events-none absolute top-3.5 left-3.5 h-4 w-4 text-[#251f1b]" />
+                    <MessageSquare className="pointer-events-none absolute top-3.5 left-3.5 h-4 w-4 text-[#686158]" />
                     <textarea
                       name="message"
                       rows={3}
                       value={formData.message}
                       onChange={handleChange}
                       placeholder="Votre message (facultatif)"
-                      className="w-full rounded-xl border border-[#e6d8c7] bg-[#FAF7F5] py-3 pr-4 pl-10 text-sm text-[#211f1c] placeholder-gray-500 transition outline-none focus:border-[#df171d] focus:bg-white focus:ring-2 focus:ring-[#df171d]/15"
+                      className="w-full resize-none rounded-xl border border-[#e6d8c7] bg-[#fffdf8] py-3 pr-4 pl-10 text-sm text-[#211f1c] placeholder-[#9b9186] transition outline-none hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                     />
                   </div>
 
-                  {/* Bouton de soumission */}
                   <div className="pt-2 text-center">
                     <button
                       type="submit"
-                      className="inline-flex items-center justify-center gap-2.5 rounded-full bg-[#df171d] px-8 py-3.5 text-sm font-bold text-white shadow-[0_10px_25px_rgba(223,23,29,0.24)] transition hover:-translate-y-0.5 hover:bg-[#bd1117] active:translate-y-0"
+                      disabled={isSubmitting}
+                      className="inline-flex items-center justify-center gap-2.5 rounded-xl bg-[#df171d] px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-[#df171d]/15 transition hover:bg-[#bd1117] disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      <Send className="h-4 w-4" />
-                      <span>Envoyer ma demande</span>
-                      <ArrowRight className="h-4 w-4" />
+                      {isSubmitting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Envoi en cours...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-4 w-4" />
+                          <span>Envoyer ma demande</span>
+                          <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
                     </button>
                   </div>
                 </form>
