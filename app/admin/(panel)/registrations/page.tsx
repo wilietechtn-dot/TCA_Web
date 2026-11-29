@@ -1,0 +1,275 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
+import {
+  Bell,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  Download,
+  Eye,
+  Filter,
+  GraduationCap,
+  Mail,
+  MapPin,
+  Monitor,
+  MoreVertical,
+  Phone,
+  Plus,
+  Search,
+  Trash2,
+  UserRound,
+  Users,
+  X,
+} from "lucide-react";
+
+type Status = "Confirmée" | "En attente" | "À contacter" | "Annulée";
+type Payment = "Payé" | "Acompte" | "Non payé";
+
+type Registration = {
+  id: number;
+  name: string;
+  initials: string;
+  course: string;
+  level: string;
+  format: "Présentiel" | "En ligne" | "Hybride";
+  date: string;
+  phone: string;
+  email: string;
+  city: string;
+  availability: string;
+  status: Status;
+  payment: Payment;
+  message: string;
+};
+
+const initialRegistrations: Registration[] = [
+  { id: 1, name: "Emma Ben Ali", initials: "EB", course: "Allemand A1.1", level: "A1.1", format: "Présentiel", date: "30 sept. 2026", phone: "+216 21 458 730", email: "emma.benali@gmail.com", city: "Tunis", availability: "Matin", status: "Confirmée", payment: "Payé", message: "Je souhaite commencer l’allemand pour préparer mon projet d’études." },
+  { id: 2, name: "Youssef Kchouk", initials: "YK", course: "Allemand A2.1", level: "A2.1", format: "En ligne", date: "30 sept. 2026", phone: "+216 55 814 260", email: "youssef.kchouk@gmail.com", city: "Tunis", availability: "Soir", status: "En attente", payment: "Non payé", message: "Je souhaite suivre cette formation pour améliorer mes compétences et postuler à des opportunités en Allemagne." },
+  { id: 3, name: "Sarra Mansouri", initials: "SM", course: "Allemand B1.1", level: "B1.1", format: "Hybride", date: "29 sept. 2026", phone: "+216 98 642 115", email: "sarra.mansouri@gmail.com", city: "Ariana", availability: "Après-midi", status: "Confirmée", payment: "Acompte", message: "Je prépare un projet Ausbildung et je souhaite renforcer mon allemand." },
+  { id: 4, name: "Amine Haddad", initials: "AH", course: "Allemand A1.2", level: "A1.2", format: "Présentiel", date: "29 sept. 2026", phone: "+216 27 305 942", email: "amine.haddad@gmail.com", city: "Ben Arous", availability: "Week-end", status: "À contacter", payment: "Non payé", message: "Merci de me contacter concernant les horaires disponibles." },
+  { id: 5, name: "Nour Chabane", initials: "NC", course: "Allemand B2.1", level: "B2.1", format: "En ligne", date: "28 sept. 2026", phone: "+216 22 718 534", email: "nour.chabane@gmail.com", city: "Sousse", availability: "Soir", status: "Confirmée", payment: "Payé", message: "Je veux préparer mon examen B2." },
+  { id: 6, name: "Karim Trabelsi", initials: "KT", course: "Allemand A2.2", level: "A2.2", format: "Hybride", date: "28 sept. 2026", phone: "+216 53 490 127", email: "karim.trabelsi@gmail.com", city: "Tunis", availability: "Après-midi", status: "En attente", payment: "Non payé", message: "Je souhaite connaître la prochaine date de début." },
+  { id: 7, name: "Mariem Abidi", initials: "MA", course: "Allemand B1.2", level: "B1.2", format: "Présentiel", date: "27 sept. 2026", phone: "+216 29 671 820", email: "mariem.abidi@gmail.com", city: "Nabeul", availability: "Matin", status: "Confirmée", payment: "Payé", message: "Inscription au niveau B1.2 en présentiel." },
+  { id: 8, name: "Mehdi Gharbi", initials: "MG", course: "Allemand B2.2", level: "B2.2", format: "En ligne", date: "26 sept. 2026", phone: "+216 24 518 306", email: "mehdi.gharbi@gmail.com", city: "Monastir", availability: "Soir", status: "À contacter", payment: "Acompte", message: "Je souhaite passer un test de niveau avant de confirmer." },
+];
+
+const tabs: Array<{ label: string; value: "Toutes" | Status }> = [
+  { label: "Toutes", value: "Toutes" },
+  { label: "En attente", value: "En attente" },
+  { label: "Confirmées", value: "Confirmée" },
+  { label: "À contacter", value: "À contacter" },
+  { label: "Annulées", value: "Annulée" },
+];
+
+export default function AdminRegistrationsPage() {
+  const [registrations, setRegistrations] = useState(initialRegistrations);
+  const [search, setSearch] = useState("");
+  const [activeTab, setActiveTab] = useState<"Toutes" | Status>("Toutes");
+  const [level, setLevel] = useState("Tous");
+  const [format, setFormat] = useState("Tous");
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [detailId, setDetailId] = useState<number | null>(null);
+  const [actionId, setActionId] = useState<number | null>(null);
+
+  const filteredRegistrations = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return registrations.filter((registration) => {
+      const matchesSearch = !query || registration.name.toLowerCase().includes(query) || registration.phone.includes(query) || registration.course.toLowerCase().includes(query);
+      const matchesTab = activeTab === "Toutes" || registration.status === activeTab;
+      const matchesLevel = level === "Tous" || registration.level === level;
+      const matchesFormat = format === "Tous" || registration.format === format;
+      return matchesSearch && matchesTab && matchesLevel && matchesFormat;
+    });
+  }, [registrations, search, activeTab, level, format]);
+
+  const selectedRegistration = registrations.find((item) => item.id === detailId) ?? null;
+  const allVisibleSelected = filteredRegistrations.length > 0 && filteredRegistrations.every((item) => selectedIds.includes(item.id));
+
+  function toggleOne(id: number) {
+    setSelectedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  }
+
+  function toggleAll() {
+    if (allVisibleSelected) {
+      const visibleIds = new Set(filteredRegistrations.map((item) => item.id));
+      setSelectedIds((current) => current.filter((id) => !visibleIds.has(id)));
+    } else {
+      setSelectedIds((current) => Array.from(new Set([...current, ...filteredRegistrations.map((item) => item.id)])));
+    }
+  }
+
+  function updateStatus(id: number, status: Status) {
+    setRegistrations((current) => current.map((item) => item.id === id ? { ...item, status } : item));
+    setActionId(null);
+  }
+
+  function confirmSelected() {
+    setRegistrations((current) => current.map((item) => selectedIds.includes(item.id) ? { ...item, status: "Confirmée" } : item));
+    setSelectedIds([]);
+  }
+
+  function deleteOne(id: number) {
+    setRegistrations((current) => current.filter((item) => item.id !== id));
+    setSelectedIds((current) => current.filter((item) => item !== id));
+    if (detailId === id) setDetailId(null);
+    setActionId(null);
+  }
+
+  function deleteSelected() {
+    setRegistrations((current) => current.filter((item) => !selectedIds.includes(item.id)));
+    if (detailId !== null && selectedIds.includes(detailId)) setDetailId(null);
+    setSelectedIds([]);
+  }
+
+  return (
+    <div className="min-h-screen bg-[#f4eee5] text-[#211f1c]">
+      <header className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">Gestion des inscriptions</h1>
+          <p className="mt-1 text-base text-[#686158]">Consultez et gérez toutes les demandes d’inscription.</p>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <label className="relative min-w-[240px] flex-1 sm:w-72 sm:flex-none">
+            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#81786f]" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher un candidat..." className="h-12 w-full rounded-xl border border-[#e4d1bb] bg-[#fffaf4] pl-11 pr-4 text-sm outline-none focus:border-[#e9151d] focus:ring-4 focus:ring-[#e9151d]/10" />
+          </label>
+          <button className="relative flex h-12 w-12 items-center justify-center rounded-xl border border-[#e4d1bb] bg-[#fffaf4]" aria-label="Notifications"><Bell size={21} /><span className="absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#e9151d] text-xs font-bold text-white">3</span></button>
+          <button className="flex h-12 items-center gap-3 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5eadc] text-sm font-bold">AT</span><span className="hidden text-sm font-bold sm:block">Admin TCA</span><ChevronDown size={16} /></button>
+          <button className="flex h-12 items-center gap-2 rounded-xl bg-[#df171d] px-5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(223,23,29,.2)] hover:bg-[#bd1117]"><Plus size={19} />Nouvelle inscription</button>
+        </div>
+      </header>
+
+      <section className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+        <StatCard icon={Users} label="Total inscriptions" value="1 248" note="+12% par rapport au mois dernier" tone="red" />
+        <StatCard icon={Clock3} label="En attente" value="38" note="+5% par rapport au mois dernier" tone="gold" />
+        <StatCard icon={CheckCircle2} label="Confirmées" value="1 126" note="+14% par rapport au mois dernier" tone="green" />
+        <StatCard icon={UserRound} label="À contacter" value="84" note="+8% par rapport au mois dernier" tone="pink" />
+      </section>
+
+      <section className="mt-4 grid grid-cols-1 items-start gap-4">
+        <article className="min-w-0 overflow-hidden rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] shadow-[0_10px_30px_rgba(77,55,36,.06)]">
+          <div className="overflow-x-auto border-b border-[#e6d8c7] px-4">
+            <div className="flex min-w-max gap-6">{tabs.map((tab) => <button key={tab.value} onClick={() => setActiveTab(tab.value)} className={`border-b-2 px-1 py-3 text-xs font-bold transition ${activeTab === tab.value ? "border-[#df171d] text-[#df171d]" : "border-transparent text-[#686158] hover:text-[#211f1c]"}`}>{tab.label}</button>)}</div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 border-y border-[#eadbc9] bg-[#f8eee1] px-4 py-3">
+            <FilterSelect label="Niveau" value={level} onChange={setLevel} options={["Tous", "A1.1", "A1.2", "A2.1", "A2.2", "B1.1", "B1.2", "B2.1", "B2.2"]} />
+            <FilterSelect label="Format" value={format} onChange={setFormat} options={["Tous", "Présentiel", "En ligne", "Hybride"]} />
+            <button onClick={() => { setLevel("Tous"); setFormat("Tous"); setActiveTab("Toutes"); }} className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e4d1bb] bg-[#fffaf4] hover:border-[#e9151d]" title="Réinitialiser les filtres"><Filter size={18} /></button>
+            <button className="ml-auto flex h-11 items-center gap-2 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4 text-sm font-bold hover:border-[#e9151d]"><Download size={17} />Exporter</button>
+          </div>
+
+          <h2 className="px-4 pb-2 text-base font-extrabold">Liste des inscriptions</h2>
+          <div className="overflow-x-auto px-2 pb-2">
+            <table className="w-full min-w-[1080px] table-fixed text-left text-sm xl:min-w-0">
+              <thead className="bg-[#f2e6d7] text-[#51473f]"><tr><th className="w-9 rounded-l-xl px-2 py-2.5"><CheckBox checked={allVisibleSelected} onChange={toggleAll} /></th><th className="w-[17%] px-2 py-2.5">Candidat</th><th className="w-[12%] px-2 py-2.5">Formation</th><th className="w-[10%] px-2 py-2.5">Format</th><th className="w-[13%] px-2 py-2.5">Date</th><th className="w-[14%] px-2 py-2.5">Téléphone</th><th className="w-[12%] px-2 py-2.5">Statut</th><th className="w-[11%] px-2 py-2.5">Paiement</th><th className="w-12 rounded-r-xl px-2 py-2.5 text-center">Action</th></tr></thead>
+              <tbody>
+                {filteredRegistrations.map((registration, index) => {
+                  const selected = selectedIds.includes(registration.id);
+                  return (
+                    <tr key={registration.id} onClick={() => setDetailId(registration.id)} className={`cursor-pointer border-b border-[#dfcebb] transition ${selected ? "bg-[#efcbc6]" : getRowColor(registration.status, index)}`}>
+                      <td className="px-3 py-3" onClick={(event) => event.stopPropagation()}><CheckBox checked={selected} onChange={() => toggleOne(registration.id)} /></td>
+                      <td className="px-3 py-3"><div className="flex items-center gap-2.5"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${getAvatarColor(registration.status)}`}>{registration.initials}</span><span className="truncate font-bold">{registration.name}</span></div></td>
+                      <td className="truncate px-3 py-3">{registration.course}</td><td className="truncate px-3 py-3">{registration.format}</td><td className="truncate px-3 py-3">{registration.date}</td><td className="truncate px-3 py-3">{registration.phone}</td><td className="px-3 py-3"><StatusBadge status={registration.status} /></td><td className="px-3 py-3"><PaymentBadge payment={registration.payment} /></td>
+                      <td className="relative px-3 py-3 text-center" onClick={(event) => event.stopPropagation()}>
+                        <button onClick={() => setActionId((current) => current === registration.id ? null : registration.id)} className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#efe4d5]" aria-label={`Actions pour ${registration.name}`}><MoreVertical size={19} /></button>
+                        {actionId === registration.id && <div className={`absolute right-8 z-30 w-48 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] p-1.5 text-left shadow-[0_14px_35px_rgba(37,31,27,.18)] ${index >= filteredRegistrations.length - 2 ? "bottom-10" : "top-10"}`}><ActionButton icon={Eye} label="Voir les détails" onClick={() => { setDetailId(registration.id); setActionId(null); }} /><ActionButton icon={Check} label="Confirmer" onClick={() => updateStatus(registration.id, "Confirmée")} /><ActionButton icon={Mail} label="À contacter" onClick={() => updateStatus(registration.id, "À contacter")} /><ActionButton icon={Trash2} label="Supprimer" danger onClick={() => deleteOne(registration.id)} /></div>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {filteredRegistrations.length === 0 && <div className="py-14 text-center text-sm text-[#686158]">Aucune inscription trouvée.</div>}
+          </div>
+
+          <div className="flex flex-col gap-4 border-t border-[#e6d8c7] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>{selectedIds.length > 0 && <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[#fbe9e6] p-2"><span className="px-2 text-sm font-bold">{selectedIds.length} sélectionnée{selectedIds.length > 1 ? "s" : ""}</span><button onClick={confirmSelected} className="flex items-center gap-2 rounded-lg bg-[#df171d] px-4 py-2 text-xs font-bold text-white"><Check size={15} />Confirmer</button><button onClick={deleteSelected} className="flex items-center gap-2 rounded-lg border border-[#df171d] px-4 py-2 text-xs font-bold text-[#df171d]"><Trash2 size={15} />Supprimer</button></div>}</div>
+            <div className="flex items-center justify-end gap-2 text-sm text-[#686158]"><span className="mr-3 hidden sm:block">Affichage de 1 à {filteredRegistrations.length} sur 1 248</span><PageButton><ChevronLeft size={17} /></PageButton><PageButton active>1</PageButton><PageButton>2</PageButton><PageButton>3</PageButton><span>…</span><PageButton>156</PageButton><PageButton><ChevronRight size={17} /></PageButton></div>
+          </div>
+        </article>
+
+        {selectedRegistration && <DetailsPanel registration={selectedRegistration} onClose={() => setDetailId(null)} onConfirm={() => updateStatus(selectedRegistration.id, "Confirmée")} />}
+      </section>
+    </div>
+  );
+}
+
+function StatCard({ icon: Icon, label, value, note, tone }: { icon: typeof Users; label: string; value: string; note: string; tone: "red" | "gold" | "green" | "pink" }) {
+  const styles = { red: "bg-[#e9151d] text-white", gold: "bg-[#fbecd5] text-[#704419]", green: "bg-[#e4f3df] text-[#267329]", pink: "bg-[#f7d8da] text-[#e9151d]" };
+  return <article className="flex min-h-28 items-center gap-4 rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_10px_28px_rgba(73,54,41,.07)]"><div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${styles[tone]}`}><Icon size={26} /></div><div><p className="text-sm font-bold text-[#211f1c]">{label}</p><p className="mt-1 text-3xl font-extrabold leading-none">{value}</p><p className="mt-2 text-xs text-[#685b51]">{note}</p></div></article>;
+}
+
+function FilterSelect({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (value: string) => void }) {
+  return <label className="relative"><select value={value} onChange={(event) => onChange(event.target.value)} className="h-9 min-w-28 appearance-none rounded-lg border border-[#e4d1bb] bg-[#fffaf4] px-3 pr-8 text-xs font-bold outline-none focus:border-[#e9151d]"><option value="Tous">{label}</option>{options.filter((option) => option !== "Tous").map((option) => <option key={option} value={option}>{option}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" /></label>;
+}
+
+function CheckBox({ checked, onChange }: { checked: boolean; onChange: () => void }) {
+  return <button type="button" onClick={onChange} className={`flex h-5 w-5 items-center justify-center rounded border ${checked ? "border-[#e9151d] bg-[#e9151d] text-white" : "border-[#bda992] bg-[#fffaf4]"}`} aria-pressed={checked}>{checked && <Check size={14} strokeWidth={3} />}</button>;
+}
+
+function StatusBadge({ status }: { status: Status }) {
+  const styles: Record<Status, string> = { "Confirmée": "bg-[#e4f4e8] text-[#24723d]", "En attente": "bg-[#fff1c9] text-[#946b00]", "À contacter": "bg-[#fde1df] text-[#bd1117]", "Annulée": "bg-[#ebe7e2] text-[#686158]" };
+  return <span className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${styles[status]}`}>{status}</span>;
+}
+
+function getRowColor(status: Status, index: number) {
+  if (status === "Confirmée") {
+    return index % 2 === 0
+      ? "bg-[#edf7ee] hover:bg-[#dff0e2]"
+      : "bg-[#e6f2e8] hover:bg-[#d9ebdc]";
+  }
+
+  if (status === "En attente") {
+    return index % 2 === 0
+      ? "bg-[#fff6dc] hover:bg-[#f9edc8]"
+      : "bg-[#fcedcf] hover:bg-[#f5e2bb]";
+  }
+
+  if (status === "À contacter") {
+    return index % 2 === 0
+      ? "bg-[#fdebea] hover:bg-[#f8ddda]"
+      : "bg-[#f8e2df] hover:bg-[#f2d4d0]";
+  }
+
+  return index % 2 === 0
+    ? "bg-[#efebe6] hover:bg-[#e5dfd8]"
+    : "bg-[#e9e3dd] hover:bg-[#ded7cf]";
+}
+
+function getAvatarColor(status: Status) {
+  if (status === "Confirmée") return "bg-[#cfe9d4] text-[#24723d]";
+  if (status === "En attente") return "bg-[#f7dfa3] text-[#815b00]";
+  if (status === "À contacter") return "bg-[#f4c9c5] text-[#a91218]";
+  return "bg-[#ddd6cf] text-[#5f574f]";
+}
+
+function PaymentBadge({ payment }: { payment: Payment }) {
+  const styles: Record<Payment, string> = { "Payé": "bg-[#e4f4e8] text-[#24723d]", "Acompte": "bg-[#fff1c9] text-[#946b00]", "Non payé": "bg-[#fde1df] text-[#bd1117]" };
+  return <span className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${styles[payment]}`}>{payment}</span>;
+}
+
+function ActionButton({ icon: Icon, label, onClick, danger = false }: { icon: typeof Eye; label: string; onClick: () => void; danger?: boolean }) {
+  return <button onClick={onClick} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-bold transition hover:bg-[#eadbc9] ${danger ? "text-[#df171d]" : "text-[#211f1c]"}`}><Icon size={16} />{label}</button>;
+}
+
+function DetailsPanel({ registration, onClose, onConfirm }: { registration: Registration; onClose: () => void; onConfirm: () => void }) {
+  return <aside className="fixed bottom-4 right-4 top-4 z-50 w-[360px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_22px_70px_rgba(37,31,27,.28)]"><div className="flex items-center justify-between"><h2 className="text-xl font-extrabold">Détails de l’inscription</h2><button onClick={onClose} className="rounded-lg p-2 hover:bg-[#f2e6d7]" aria-label="Fermer"><X size={20} /></button></div><div className="mt-5 flex items-start gap-3 border-b border-[#eadbc9] pb-5"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#fbecd5] font-bold text-[#704419]">{registration.initials}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="font-extrabold">{registration.name}</p><StatusBadge status={registration.status} /></div><p className="mt-1 text-xs text-[#686158]">Candidat</p><p className="mt-1 text-xs text-[#686158]">Inscrit le {registration.date}</p></div></div><div className="space-y-4 border-b border-[#eadbc9] py-5"><Detail icon={Phone} label="Téléphone" value={registration.phone} /><Detail icon={Mail} label="Email" value={registration.email} /><Detail icon={MapPin} label="Ville" value={registration.city} /><Detail icon={GraduationCap} label="Formation" value={registration.course} /><Detail icon={Monitor} label="Format" value={registration.format} /><Detail icon={Clock3} label="Disponibilité préférée" value={registration.availability} /></div><div className="py-5"><p className="flex items-center gap-2 text-sm font-bold"><FileTextIcon />Message du candidat</p><p className="mt-3 rounded-xl bg-[#f2e6d7] p-4 text-sm leading-6 text-[#514940]">{registration.message}</p></div><div className="space-y-3"><button onClick={onConfirm} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#e9151d] px-5 py-3.5 text-sm font-bold text-white hover:bg-[#bd1117]"><Check size={19} />Confirmer l’inscription</button><a href={`mailto:${registration.email}`} className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#e9151d] px-5 py-3.5 text-sm font-bold text-[#e9151d] hover:bg-[#f7d8da]"><Mail size={19} />Contacter</a></div></aside>;
+}
+
+function Detail({ icon: Icon, label, value }: { icon: typeof Phone; label: string; value: string }) {
+  return <div className="flex gap-3"><Icon size={19} className="mt-0.5 shrink-0" /><div><p className="text-xs text-[#686158]">{label}</p><p className="mt-1 text-sm font-medium">{value}</p></div></div>;
+}
+
+function FileTextIcon() {
+  return <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#f9dddd] text-[#df171d]"><Mail size={15} /></span>;
+}
+
+function PageButton({ children, active = false }: { children: ReactNode; active?: boolean }) {
+  return <button className={`flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 font-bold transition ${active ? "border-[#e9151d] bg-[#e9151d] text-white" : "border-[#e4d1bb] bg-[#fffaf4] hover:border-[#e9151d]"}`}>{children}</button>;
+}
