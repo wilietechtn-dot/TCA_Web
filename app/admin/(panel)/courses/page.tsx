@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import {
   BarChart3,
-  Bell,
   BookOpen,
   CalendarDays,
   Check,
@@ -18,6 +17,7 @@ import {
   Eye,
   Filter,
   GraduationCap,
+  ImagePlus,
   Laptop,
   Loader2,
   MoreVertical,
@@ -25,11 +25,14 @@ import {
   Search,
   Ticket,
   Trash2,
+  Upload,
+  UserPlus,
   Users,
   X,
 } from "lucide-react";
 
 type Family = "A" | "B1" | "B2";
+type SingleFormat = "Présentiel" | "En ligne" | "Hybride";
 
 type Course = {
   id: string;
@@ -41,11 +44,23 @@ type Course = {
   capacity: number;
   start_date: string;
   schedule: string;
-  teacher: string;
   family: Family;
-  formats: string[];
+  format: SingleFormat;
+  image: string;
   status: "Actif" | "Complet" | "Bientôt";
   description: string;
+};
+
+type RegistrationSummary = {
+  id: string;
+  candidate_name: string;
+  email: string;
+  phone: string;
+  course: string;
+  course_id: string | null;
+  level: string;
+  format: string;
+  status: string;
 };
 
 const tabs: Array<{ label: string; value: "Tous" | Family }> = [
@@ -55,16 +70,83 @@ const tabs: Array<{ label: string; value: "Tous" | Family }> = [
   { label: "Niveau B2", value: "B2" },
 ];
 
-const formatOptions = ["Présentiel", "En ligne", "Hybride"];
+const formatOptions: SingleFormat[] = ["Présentiel", "En ligne", "Hybride"];
+const levelOptions = [
+  "A1.1",
+  "A1.2",
+  "A2.1",
+  "A2.2",
+  "B1.1",
+  "B1.2",
+  "B2.1",
+  "B2.2",
+];
+
+function inferFamily(level: string): Family {
+  const upper = level.toUpperCase();
+  if (upper.startsWith("B2")) return "B2";
+  if (upper.startsWith("B1")) return "B1";
+  return "A";
+}
+
+function normalizeSingleFormat(raw: unknown): SingleFormat {
+  const value = String(raw ?? "").trim();
+  if (value === "En ligne" || value === "Online") return "En ligne";
+  if (value === "Hybride") return "Hybride";
+  return "Présentiel";
+}
+
+function buildDefaultTitle(level: string, format: SingleFormat): string {
+  return `Allemand ${level} — ${format}`;
+}
+
+function mapRowToCourse(row: Record<string, unknown>): Course {
+  const level = String(row.level ?? "A1.1").trim();
+  const rawFormat =
+    row.format ??
+    (Array.isArray(row.formats) && row.formats.length > 0
+      ? row.formats[0]
+      : row.course_type);
+  const format = normalizeSingleFormat(rawFormat);
+  const rawTitle = String(row.title ?? "").trim();
+
+  const status: Course["status"] =
+    row.status === "Actif" || row.status === "Complet" || row.status === "Bientôt"
+      ? row.status
+      : "Actif";
+
+  return {
+    id: String(row.id ?? ""),
+    level,
+    title: rawTitle || buildDefaultTitle(level, format),
+    price: Number(row.price) || 0,
+    hours: Number(row.hours) || 36,
+    students_count: Number(row.students_count ?? row.students) || 0,
+    capacity: Number(row.capacity) || 20,
+    start_date: String(row.start_date ?? row.startDate ?? "Prochainement").trim(),
+    schedule: String(row.schedule ?? "Lun · Mer · Ven (09h00 – 12h00)").trim(),
+    family:
+      row.family === "A" || row.family === "B1" || row.family === "B2"
+        ? row.family
+        : inferFamily(level),
+    format,
+    image: String(row.image ?? "").trim(),
+    status,
+    description:
+      String(row.description ?? "").trim() ||
+      "Formation complète d’allemand adaptée aux objectifs académiques et professionnels.",
+  };
+}
 
 export default function AdminCoursesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
+  const [registrations, setRegistrations] = useState<RegistrationSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<"Tous" | Family>("Tous");
   const [formatFilter, setFormatFilter] = useState("Tous");
-  const [teacherFilter, setTeacherFilter] = useState("Tous");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [actionId, setActionId] = useState<string | null>(null);
@@ -72,50 +154,163 @@ export default function AdminCoursesPage() {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Course | null>(null);
 
-  async function loadCourses() {
+  const [assignCourseTarget, setAssignCourseTarget] = useState<Course | null>(
+    null
+  );
+  const [selectedRegId, setSelectedRegId] = useState("");
+  const [assigningStudent, setAssigningStudent] = useState(false);
+
+  const loadData = useCallback(async () => {
     setLoading(true);
+    setErrorMsg("");
     try {
-      const res = await fetch("/api/courses", { cache: "no-store" });
-      const data = await res.json();
-      if (Array.isArray(data.courses)) {
-        setCourses(data.courses);
+      const [coursesRes, regRes] = await Promise.all([
+        fetch("/api/courses", { cache: "no-store" }),
+        fetch("/api/registrations", { cache: "no-store" }),
+      ]);
+
+      const data = await coursesRes.json();
+      if (!coursesRes.ok) {
+        throw new Error(data.error || "Impossible de charger les cours.");
       }
+      if (Array.isArray(data.courses)) {
+        setCourses(
+          data.courses.map((row: Record<string, unknown>) => mapRowToCourse(row))
+        );
+      }
+
+      if (regRes.ok) {
+        const regData = await regRes.json();
+        if (Array.isArray(regData.registrations)) {
+          setRegistrations(
+            regData.registrations.map((r: Record<string, unknown>) => ({
+              id: String(r.id ?? ""),
+              candidate_name: String(r.candidate_name ?? r.name ?? "Candidat"),
+              email: String(r.email ?? ""),
+              phone: String(r.phone ?? ""),
+              course: String(r.course ?? ""),
+              course_id: r.course_id ? String(r.course_id) : null,
+              level: String(r.level ?? ""),
+              format: String(r.format ?? "Présentiel"),
+              status: String(r.status ?? "En attente"),
+            }))
+          );
+        }
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Erreur lors du chargement."
+      );
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    loadCourses();
-  }, []);
+    loadData();
+  }, [loadData]);
+
+  const coursesWithCounts = useMemo(() => {
+    return courses.map((course) => {
+      const linkedCount = registrations.filter((reg) => {
+        if (reg.status === "Annulée") return false;
+        if (reg.course_id && reg.course_id === course.id) return true;
+        return (
+          reg.course.trim().toLowerCase() === course.title.trim().toLowerCase()
+        );
+      }).length;
+
+      return {
+        ...course,
+        students_count: Math.max(linkedCount, course.students_count || 0),
+      };
+    });
+  }, [courses, registrations]);
 
   const filteredCourses = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return courses.filter((course) => {
+    return coursesWithCounts.filter((course) => {
       const matchesSearch =
         !query ||
         course.level.toLowerCase().includes(query) ||
         course.title.toLowerCase().includes(query) ||
-        course.teacher.toLowerCase().includes(query);
+        course.format.toLowerCase().includes(query);
       const matchesTab = activeTab === "Tous" || course.family === activeTab;
       const matchesFormat =
-        formatFilter === "Tous" || (course.formats ?? []).includes(formatFilter);
-      const matchesTeacher =
-        teacherFilter === "Tous" || course.teacher === teacherFilter;
-      return matchesSearch && matchesTab && matchesFormat && matchesTeacher;
+        formatFilter === "Tous" || course.format === formatFilter;
+      return matchesSearch && matchesTab && matchesFormat;
     });
-  }, [courses, search, activeTab, formatFilter, teacherFilter]);
+  }, [coursesWithCounts, search, activeTab, formatFilter]);
 
   const selectedCourse =
-    courses.find((item) => item.id === detailId) ?? null;
+    coursesWithCounts.find((item) => item.id === detailId) ?? null;
   const allVisibleSelected =
     filteredCourses.length > 0 &&
     filteredCourses.every((item) => selectedIds.includes(item.id));
 
   const totalStudents = useMemo(
-    () => courses.reduce((sum, item) => sum + (item.students_count || 0), 0),
-    [courses]
+    () =>
+      coursesWithCounts.reduce(
+        (sum, item) => sum + (item.students_count || 0),
+        0
+      ),
+    [coursesWithCounts]
   );
+
+  function openAssignModal(course: Course) {
+    setErrorMsg("");
+    setAssignCourseTarget(course);
+    setSelectedRegId("");
+    setActionId(null);
+  }
+
+  async function handleAssignStudent() {
+    if (!assignCourseTarget || !selectedRegId) return;
+
+    setAssigningStudent(true);
+    setErrorMsg("");
+    try {
+      const res = await fetch(`/api/registrations/${selectedRegId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          course_id: assignCourseTarget.id,
+          course: assignCourseTarget.title,
+          level: assignCourseTarget.level,
+          format: assignCourseTarget.format,
+          status: "Confirmée",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Échec de l'affectation.");
+      }
+
+      setRegistrations((current) =>
+        current.map((item) =>
+          item.id === selectedRegId
+            ? {
+                ...item,
+                course_id: assignCourseTarget.id,
+                course: assignCourseTarget.title,
+                level: assignCourseTarget.level,
+                format: assignCourseTarget.format,
+                status: "Confirmée",
+              }
+            : item
+        )
+      );
+
+      setAssignCourseTarget(null);
+      setSelectedRegId("");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Erreur lors de l'affectation."
+      );
+    } finally {
+      setAssigningStudent(false);
+    }
+  }
 
   function toggleOne(id: string) {
     setSelectedIds((current) =>
@@ -141,19 +336,20 @@ export default function AdminCoursesPage() {
   }
 
   function startCreate() {
+    setErrorMsg("");
     setDraft({
       id: "",
       level: "A1.1",
-      title: "",
+      title: buildDefaultTitle("A1.1", "Présentiel"),
       price: 299,
       hours: 36,
       students_count: 0,
       capacity: 20,
       start_date: "20 oct. 2026",
       schedule: "Lun · Mer · Ven (09h00 – 12h00)",
-      teacher: "Mme. Ben Salem",
       family: "A",
-      formats: ["Présentiel", "En ligne", "Hybride"],
+      format: "Présentiel",
+      image: "",
       status: "Actif",
       description:
         "Formation complète d’allemand adaptée aux objectifs académiques et professionnels.",
@@ -163,15 +359,24 @@ export default function AdminCoursesPage() {
   }
 
   function startEdit(course: Course) {
-    setDraft({ ...course });
+    setErrorMsg("");
+    setDraft({
+      ...course,
+      title: course.title || buildDefaultTitle(course.level, course.format),
+    });
     setEditing(true);
     setModalOpen(true);
     setActionId(null);
   }
 
   async function saveCourse() {
-    if (!draft || !draft.title.trim()) return;
+    if (!draft) return;
+    const resolvedTitle =
+      draft.title.trim() || buildDefaultTitle(draft.level, draft.format);
+    const resolvedFamily = inferFamily(draft.level);
+
     setSaving(true);
+    setErrorMsg("");
     try {
       if (editing) {
         const res = await fetch(`/api/courses/${draft.id}`, {
@@ -179,100 +384,170 @@ export default function AdminCoursesPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             level: draft.level,
-            title: draft.title,
-            price: draft.price,
-            hours: draft.hours,
+            title: resolvedTitle,
+            price: Number(draft.price) || 0,
+            hours: Number(draft.hours) || 36,
+            start_date: draft.start_date,
             startDate: draft.start_date,
-            teacher: draft.teacher,
+            teacher: "",
+            family: resolvedFamily,
+            format: draft.format,
+            formats: [draft.format],
+            image: draft.image,
             status: draft.status,
+            description: draft.description,
           }),
         });
         const data = await res.json();
-        if (data.course) {
-          setCourses((current) =>
-            current.map((item) => (item.id === draft.id ? data.course : item))
-          );
+        if (!res.ok) {
+          throw new Error(data.error || "Échec de la mise à jour.");
         }
+
+        const updated: Course = data.course
+          ? mapRowToCourse({
+              ...draft,
+              ...data.course,
+              title: data.course.title ?? resolvedTitle,
+              format: data.course.format ?? draft.format,
+              start_date:
+                data.course.start_date ??
+                data.course.startDate ??
+                draft.start_date,
+            })
+          : {
+              ...draft,
+              title: resolvedTitle,
+              family: resolvedFamily,
+            };
+
+        setCourses((current) =>
+          current.map((item) => (item.id === draft.id ? updated : item))
+        );
       } else {
         const res = await fetch("/api/courses", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             level: draft.level,
-            title: draft.title,
-            price: draft.price,
-            hours: draft.hours,
+            title: resolvedTitle,
+            price: Number(draft.price) || 0,
+            hours: Number(draft.hours) || 36,
             students: draft.students_count,
             capacity: draft.capacity,
+            start_date: draft.start_date,
             startDate: draft.start_date,
             schedule: draft.schedule,
-            teacher: draft.teacher,
-            formats: draft.formats,
+            teacher: "",
+            family: resolvedFamily,
+            format: draft.format,
+            formats: [draft.format],
+            image: draft.image,
             status: draft.status,
             description: draft.description,
           }),
         });
         const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Échec de la création du cours.");
+        }
         if (data.course) {
-          setCourses((current) => [...current, data.course]);
+          setCourses((current) => [
+            ...current,
+            mapRowToCourse({
+              ...data.course,
+              title: data.course.title ?? resolvedTitle,
+            }),
+          ]);
         }
       }
       setModalOpen(false);
       setEditing(false);
       setDraft(null);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Erreur lors de l'enregistrement."
+      );
     } finally {
       setSaving(false);
     }
   }
 
   async function deleteOne(id: string) {
-    await fetch(`/api/courses/${id}`, { method: "DELETE" });
-    setCourses((current) => current.filter((item) => item.id !== id));
-    setSelectedIds((current) => current.filter((item) => item !== id));
-    if (detailId === id) setDetailId(null);
-    setActionId(null);
+    setErrorMsg("");
+    try {
+      const res = await fetch(`/api/courses/${id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Échec de la suppression.");
+      }
+      setCourses((current) => current.filter((item) => item.id !== id));
+      setSelectedIds((current) => current.filter((item) => item !== id));
+      if (detailId === id) setDetailId(null);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Erreur lors de la suppression."
+      );
+    } finally {
+      setActionId(null);
+    }
   }
 
   async function deleteSelected() {
-    await Promise.all(
-      selectedIds.map((id) => fetch(`/api/courses/${id}`, { method: "DELETE" }))
-    );
-    setCourses((current) =>
-      current.filter((item) => !selectedIds.includes(item.id))
-    );
-    if (detailId !== null && selectedIds.includes(detailId)) setDetailId(null);
-    setSelectedIds([]);
+    if (selectedIds.length === 0) return;
+    setErrorMsg("");
+    try {
+      await Promise.all(
+        selectedIds.map(async (id) => {
+          const res = await fetch(`/api/courses/${id}`, { method: "DELETE" });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || "Échec de la suppression.");
+          }
+        })
+      );
+      setCourses((current) =>
+        current.filter((item) => !selectedIds.includes(item.id))
+      );
+      if (detailId !== null && selectedIds.includes(detailId)) setDetailId(null);
+      setSelectedIds([]);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Erreur lors de la suppression groupée."
+      );
+    }
   }
 
   function handleExportCsv() {
     const headers = [
       "Niveau",
-      "Formation",
+      "Titre",
       "Tarif (TND)",
       "Durée (h)",
+      "Format",
       "Inscrits",
       "Date de début",
-      "Formateur",
       "Statut",
     ];
-    const rows = filteredCourses.map((c) =>
+    const rows = coursesWithCounts.map((c) =>
       [
         `"${c.level}"`,
         `"${c.title}"`,
         `"${c.price}"`,
         `"${c.hours}"`,
+        `"${c.format}"`,
         `"${c.students_count}/${c.capacity}"`,
         `"${c.start_date}"`,
-        `"${c.teacher}"`,
         `"${c.status}"`,
       ].join(",")
     );
-    const csv = [headers.join(","), ...rows].join("\n");
+    const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", "cours-tca.csv");
+    link.setAttribute("download", "tous-cours-tca.csv");
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -307,17 +582,6 @@ export default function AdminCoursesPage() {
 
           <button
             type="button"
-            className="relative flex h-12 w-12 items-center justify-center rounded-xl border border-[#e4d1bb] bg-[#fffaf4]"
-            aria-label="Notifications"
-          >
-            <Bell size={21} />
-            <span className="absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#e9151d] px-1 text-xs font-bold text-white">
-              3
-            </span>
-          </button>
-
-          <button
-            type="button"
             className="flex h-12 items-center gap-3 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4"
           >
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5eadc] text-sm font-bold">
@@ -338,11 +602,20 @@ export default function AdminCoursesPage() {
         </div>
       </header>
 
+      {errorMsg && (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-[#df171d]/25 bg-[#fdebea] px-4 py-3 text-sm font-medium text-[#bd1117]"
+        >
+          {errorMsg}
+        </div>
+      )}
+
       <section className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
         <StatCard
           icon={BookOpen}
           label="Formations actives"
-          value={String(courses.length)}
+          value={String(coursesWithCounts.length)}
           note="Sur l’ensemble des niveaux"
           tone="red"
         />
@@ -397,18 +670,11 @@ export default function AdminCoursesPage() {
               onChange={setFormatFilter}
               options={["Tous", ...formatOptions]}
             />
-            <FilterSelect
-              label="Formateur"
-              value={teacherFilter}
-              onChange={setTeacherFilter}
-              options={["Tous", "Mme. Ben Salem", "M. Trabelsi"]}
-            />
             <button
               type="button"
               onClick={() => {
                 setActiveTab("Tous");
                 setFormatFilter("Tous");
-                setTeacherFilter("Tous");
                 setSearch("");
               }}
               className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e4d1bb] bg-[#fffaf4] hover:border-[#e9151d]"
@@ -447,12 +713,12 @@ export default function AdminCoursesPage() {
                       />
                     </th>
                     <th className="w-[10%] px-2 py-2.5">Niveau</th>
-                    <th className="w-[19%] px-2 py-2.5">Formation</th>
+                    <th className="w-[22%] px-2 py-2.5">Titre</th>
                     <th className="w-[11%] px-2 py-2.5">Tarif</th>
                     <th className="w-[9%] px-2 py-2.5">Durée</th>
-                    <th className="w-[21%] px-2 py-2.5">Formats</th>
-                    <th className="w-[11%] px-2 py-2.5">Inscrits</th>
-                    <th className="w-[11%] px-2 py-2.5">Statut</th>
+                    <th className="w-[13%] px-2 py-2.5">Format</th>
+                    <th className="w-[13%] px-2 py-2.5">Inscrits</th>
+                    <th className="w-[10%] px-2 py-2.5">Statut</th>
                     <th className="w-12 rounded-r-xl px-2 py-2.5 text-center">
                       Action
                     </th>
@@ -486,32 +752,23 @@ export default function AdminCoursesPage() {
                         </td>
                         <td className="px-3 py-3">
                           <p className="truncate font-bold">{course.title}</p>
-                          <p className="truncate text-xs text-[#686158]">
-                            {course.teacher}
-                          </p>
                         </td>
                         <td className="px-3 py-3 font-bold">
                           {course.price} TND
                         </td>
                         <td className="px-3 py-3">{course.hours} h</td>
                         <td className="px-3 py-3">
-                          <div className="flex flex-wrap gap-1">
-                            {(course.formats ?? []).map((format) => (
-                              <span
-                                key={format}
-                                className="whitespace-nowrap rounded-md bg-[#fbecd5] px-2 py-0.5 text-[11px] font-bold text-[#594536]"
-                              >
-                                {format}
-                              </span>
-                            ))}
-                          </div>
+                          <span className="inline-flex whitespace-nowrap rounded-md bg-[#fbecd5] px-2.5 py-1 text-xs font-bold text-[#594536]">
+                            {course.format}
+                          </span>
                         </td>
                         <td className="px-3 py-3">
-                          <span className="font-bold">
+                          <span className="font-extrabold">
                             {course.students_count}
                           </span>
                           <span className="text-xs text-[#686158]">
-                            /{course.capacity}
+                            {" "}
+                            / {course.capacity} inscrits
                           </span>
                         </td>
                         <td className="px-3 py-3">
@@ -536,12 +793,17 @@ export default function AdminCoursesPage() {
 
                           {actionId === course.id && (
                             <div
-                              className={`absolute right-8 z-30 w-48 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] p-1.5 text-left shadow-[0_14px_35px_rgba(37,31,27,.18)] ${
+                              className={`absolute right-8 z-30 w-52 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] p-1.5 text-left shadow-[0_14px_35px_rgba(37,31,27,.18)] ${
                                 index >= filteredCourses.length - 2
                                   ? "bottom-10"
                                   : "top-10"
                               }`}
                             >
+                              <ActionButton
+                                icon={UserPlus}
+                                label="Affecter un apprenant"
+                                onClick={() => openAssignModal(course)}
+                              />
                               <ActionButton
                                 icon={Eye}
                                 label="Voir les détails"
@@ -600,7 +862,8 @@ export default function AdminCoursesPage() {
 
             <div className="flex items-center justify-end gap-2 text-sm text-[#686158]">
               <span className="mr-3 hidden sm:block">
-                Affichage de 1 à {filteredCourses.length} sur {courses.length}
+                Affichage de 1 à {filteredCourses.length} sur{" "}
+                {coursesWithCounts.length}
               </span>
               <PageButton>
                 <ChevronLeft size={17} />
@@ -648,6 +911,22 @@ export default function AdminCoursesPage() {
           course={selectedCourse}
           onClose={() => setDetailId(null)}
           onEdit={() => startEdit(selectedCourse)}
+          onAssign={() => openAssignModal(selectedCourse)}
+        />
+      )}
+
+      {assignCourseTarget && (
+        <AssignStudentModal
+          course={assignCourseTarget}
+          registrations={registrations}
+          selectedRegId={selectedRegId}
+          assigning={assigningStudent}
+          onSelectReg={setSelectedRegId}
+          onClose={() => {
+            setAssignCourseTarget(null);
+            setSelectedRegId("");
+          }}
+          onConfirm={handleAssignStudent}
         />
       )}
 
@@ -665,6 +944,94 @@ export default function AdminCoursesPage() {
           onSave={saveCourse}
         />
       )}
+    </div>
+  );
+}
+
+function AssignStudentModal({
+  course,
+  registrations,
+  selectedRegId,
+  assigning,
+  onSelectReg,
+  onClose,
+  onConfirm,
+}: {
+  course: Course;
+  registrations: RegistrationSummary[];
+  selectedRegId: string;
+  assigning: boolean;
+  onSelectReg: (id: string) => void;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-[#211f1c]/55 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-6 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-extrabold">Affecter un apprenant</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-2 hover:bg-[#f2e6d7]"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <p className="mt-2 text-xs text-[#686158]">
+          Cours cible :{" "}
+          <span className="font-bold text-[#211f1c]">
+            {course.title} ({course.level} · {course.format})
+          </span>
+        </p>
+
+        <div className="mt-4">
+          <label className="block text-sm font-bold">
+            Choisir un candidat inscrit
+            <select
+              value={selectedRegId}
+              onChange={(e) => onSelectReg(e.target.value)}
+              className="mt-2 h-11 w-full rounded-xl border border-[#e4d1bb] bg-white px-3 text-sm font-semibold outline-none focus:border-[#e9151d]"
+            >
+              <option value="">-- Sélectionner une inscription --</option>
+              {registrations.map((reg) => (
+                <option key={reg.id} value={reg.id}>
+                  {reg.candidate_name} ({reg.level || "N/A"}) — {reg.status}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-[#e4d1bb] px-4 py-2.5 text-sm font-bold"
+          >
+            Annuler
+          </button>
+          <button
+            type="button"
+            disabled={!selectedRegId || assigning}
+            onClick={onConfirm}
+            className="flex items-center gap-2 rounded-xl bg-[#e9151d] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#bd1117] disabled:opacity-50"
+          >
+            {assigning ? (
+              <>
+                <Loader2 size={16} className="animate-spin" />
+                Affectation...
+              </>
+            ) : (
+              <>
+                <Check size={16} />
+                Affecter au cours
+              </>
+            )}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -840,10 +1207,12 @@ function DetailsPanel({
   course,
   onClose,
   onEdit,
+  onAssign,
 }: {
   course: Course;
   onClose: () => void;
   onEdit: () => void;
+  onAssign: () => void;
 }) {
   return (
     <aside className="fixed bottom-4 right-4 top-4 z-50 w-[360px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_22px_70px_rgba(37,31,27,.28)]">
@@ -858,6 +1227,16 @@ function DetailsPanel({
           <X size={20} />
         </button>
       </div>
+
+      {course.image && (
+        <div className="mt-4 overflow-hidden rounded-xl border border-[#e4d1bb]">
+          <img
+            src={course.image}
+            alt={course.title}
+            className="h-36 w-full object-cover"
+          />
+        </div>
+      )}
 
       <div className="mt-5 flex items-start gap-3 border-b border-[#eadbc9] pb-5">
         <LevelBadge course={course} />
@@ -877,23 +1256,14 @@ function DetailsPanel({
         <Detail icon={Clock3} label="Durée" value={`${course.hours} heures`} />
         <Detail
           icon={Users}
-          label="Inscrits"
+          label="Nombre d’inscrits"
           value={`${course.students_count} / ${course.capacity} apprenants`}
         />
-        <Detail
-          icon={Laptop}
-          label="Formats"
-          value={(course.formats ?? []).join(" · ")}
-        />
+        <Detail icon={Laptop} label="Format" value={course.format} />
         <Detail
           icon={CalendarDays}
           label="Créneaux"
           value={course.schedule}
-        />
-        <Detail
-          icon={GraduationCap}
-          label="Formateur"
-          value={course.teacher}
         />
       </div>
 
@@ -910,6 +1280,15 @@ function DetailsPanel({
       </div>
 
       <div className="space-y-3">
+        <button
+          type="button"
+          onClick={onAssign}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#211f1c] px-5 py-3.5 text-sm font-bold text-white hover:bg-[#3a3631]"
+        >
+          <UserPlus size={18} />
+          Affecter un apprenant
+        </button>
+
         <button
           type="button"
           onClick={onEdit}
@@ -978,11 +1357,38 @@ function CourseModal({
   onClose: () => void;
   onSave: () => void;
 }) {
+  const [imageError, setImageError] = useState("");
+
   if (!draft) return null;
+
+  function handleFileSelect(event: ChangeEvent<HTMLInputElement>) {
+    if (!draft) return;
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setImageError("Veuillez sélectionner une image valide.");
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setImageError("L'image ne doit pas dépasser 2 Mo.");
+      return;
+    }
+
+    setImageError("");
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        onDraftChange({ ...draft, image: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  }
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#211f1c]/55 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-6 shadow-2xl">
+      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-6 shadow-2xl">
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-extrabold">
             {isEditing ? "Modifier le cours" : "Ajouter un cours"}
@@ -997,24 +1403,45 @@ function CourseModal({
         </div>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <Input
+              label="Titre du cours"
+              value={draft.title}
+              onChange={(value) => onDraftChange({ ...draft, title: value })}
+            />
+          </div>
+
+          <label className="text-sm font-bold">
+            Niveau
+            <select
+              value={draft.level}
+              onChange={(event) => {
+                const nextLevel = event.target.value;
+                onDraftChange({
+                  ...draft,
+                  level: nextLevel,
+                  family: inferFamily(nextLevel),
+                });
+              }}
+              className="mt-2 h-11 w-full rounded-xl border border-[#e4d1bb] bg-white px-3 font-semibold outline-none focus:border-[#e9151d] focus:ring-4 focus:ring-[#e9151d]/10"
+            >
+              {levelOptions.map((lvl) => (
+                <option key={lvl} value={lvl}>
+                  {lvl}
+                </option>
+              ))}
+            </select>
+          </label>
+
           <Input
-            label="Niveau"
-            value={draft.level}
-            onChange={(value) => onDraftChange({ ...draft, level: value })}
-          />
-          <Input
-            label="Titre"
-            value={draft.title}
-            onChange={(value) => onDraftChange({ ...draft, title: value })}
-          />
-          <Input
-            label="Tarif (TND)"
+            label="Prix (TND)"
             type="number"
             value={String(draft.price)}
             onChange={(value) =>
               onDraftChange({ ...draft, price: Number(value) })
             }
           />
+
           <Input
             label="Durée (heures)"
             type="number"
@@ -1023,16 +1450,92 @@ function CourseModal({
               onDraftChange({ ...draft, hours: Number(value) })
             }
           />
+
           <Input
             label="Date de début"
             value={draft.start_date}
-            onChange={(value) => onDraftChange({ ...draft, start_date: value })}
+            onChange={(value) =>
+              onDraftChange({ ...draft, start_date: value })
+            }
           />
-          <Input
-            label="Formateur"
-            value={draft.teacher}
-            onChange={(value) => onDraftChange({ ...draft, teacher: value })}
-          />
+
+          <div className="sm:col-span-2">
+            <span className="block text-sm font-bold">Format</span>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {formatOptions.map((fmt) => {
+                const selected = draft.format === fmt;
+                return (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => onDraftChange({ ...draft, format: fmt })}
+                    className={`h-11 rounded-xl border text-xs font-bold transition ${
+                      selected
+                        ? "border-[#e9151d] bg-[#e9151d] text-white"
+                        : "border-[#e4d1bb] bg-white text-[#51473f] hover:border-[#e9151d]"
+                    }`}
+                  >
+                    {fmt}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="sm:col-span-2 rounded-xl border border-[#e4d1bb] bg-[#f8eee1] p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-sm font-bold">
+                <ImagePlus size={17} className="text-[#e9151d]" />
+                Image
+              </span>
+
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#e4d1bb] bg-[#fffaf4] px-3 py-1.5 text-xs font-bold hover:border-[#e9151d]">
+                <Upload size={14} />
+                Choisir une image
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileSelect}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <input
+              type="text"
+              value={draft.image.startsWith("data:") ? "" : draft.image}
+              onChange={(event) => {
+                setImageError("");
+                onDraftChange({ ...draft, image: event.target.value });
+              }}
+              placeholder="Ou saisissez une URL d'image (ex. /images/cours-a1.jpg)"
+              className="mt-2.5 h-10 w-full rounded-lg border border-[#e4d1bb] bg-white px-3 text-xs font-normal outline-none focus:border-[#e9151d]"
+            />
+
+            {imageError && (
+              <p className="mt-1.5 text-xs font-medium text-[#df171d]">
+                {imageError}
+              </p>
+            )}
+
+            {draft.image && (
+              <div className="relative mt-2.5 overflow-hidden rounded-lg border border-[#e4d1bb] bg-white">
+                <img
+                  src={draft.image}
+                  alt="Aperçu du cours"
+                  className="h-32 w-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => onDraftChange({ ...draft, image: "" })}
+                  className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white hover:bg-[#e9151d]"
+                  aria-label="Supprimer l'image"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="mt-6 flex justify-end gap-3">

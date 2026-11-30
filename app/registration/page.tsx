@@ -10,9 +10,11 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import {
+  ArrowLeft,
   ArrowRight,
   BookOpen,
   CalendarDays,
+  Check,
   CheckCircle2,
   Clock3,
   CreditCard,
@@ -90,18 +92,23 @@ const frequentlyAskedQuestions = [
   },
 ];
 
+const stepItems = [
+  { number: 1, label: "1. Vos informations" },
+  { number: 2, label: "2. Votre formation" },
+  { number: 3, label: "3. Confirmation" },
+] as const;
+
 export default function RegistrationPage() {
+  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [fullName, setFullName] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
-  const [city, setCity] = useState("");
   const [selectedLevel, setSelectedLevel] = useState("");
   const [selectedFormat, setSelectedFormat] = useState("");
   const [selectedAvailability, setSelectedAvailability] = useState("");
-  const [placementTest, setPlacementTest] = useState(false);
-  const [message, setMessage] = useState("");
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
   const [openQuestion, setOpenQuestion] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -116,25 +123,67 @@ export default function RegistrationPage() {
     }
   }, []);
 
-  async function submitRegistration(event: FormEvent<HTMLFormElement>) {
+  function scrollToRegistration() {
+    const el = document.getElementById("registration");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth" });
+    }
+  }
+
+  function handleNextStep(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMsg(null);
 
-    if (!selectedLevel) {
-      setErrorMsg("Veuillez sélectionner un niveau.");
+    if (currentStep === 1) {
+      if (
+        !fullName.trim() ||
+        !birthDate ||
+        !email.trim() ||
+        !phone.trim() ||
+        !address.trim()
+      ) {
+        setErrorMsg("Veuillez remplir toutes vos informations personnelles.");
+        return;
+      }
+
+      if (!/^[0-9]{8}$/.test(phone.trim())) {
+        setErrorMsg("Veuillez saisir un numéro de téléphone valide (8 chiffres).");
+        return;
+      }
+
+      setCurrentStep(2);
+      scrollToRegistration();
       return;
     }
 
-    if (!selectedFormat) {
-      setErrorMsg("Veuillez sélectionner un format de cours.");
-      return;
-    }
+    if (currentStep === 2) {
+      if (!selectedLevel) {
+        setErrorMsg("Veuillez sélectionner un niveau.");
+        return;
+      }
 
-    if (!selectedAvailability) {
-      setErrorMsg("Veuillez sélectionner une disponibilité.");
-      return;
-    }
+      if (!selectedFormat) {
+        setErrorMsg("Veuillez sélectionner un format de cours.");
+        return;
+      }
 
+      if (!selectedAvailability) {
+        setErrorMsg("Veuillez sélectionner une disponibilité.");
+        return;
+      }
+
+      if (!acceptedPrivacy) {
+        setErrorMsg("Veuillez accepter la politique de confidentialité.");
+        return;
+      }
+
+      setCurrentStep(3);
+      scrollToRegistration();
+    }
+  }
+
+  async function submitRegistration() {
+    setErrorMsg(null);
     setSubmitting(true);
     try {
       const res = await fetch("/api/registrations", {
@@ -146,12 +195,9 @@ export default function RegistrationPage() {
           email: email.trim(),
           phone: phone.trim(),
           address: address.trim(),
-          city: city.trim(),
           level: selectedLevel,
           format: selectedFormat,
           availability: selectedAvailability,
-          placementTest,
-          message: message.trim(),
         }),
       });
 
@@ -164,6 +210,7 @@ export default function RegistrationPage() {
       }
 
       setSubmitted(true);
+      scrollToRegistration();
     } catch {
       setErrorMsg("Impossible de contacter le serveur. Réessayez.");
     } finally {
@@ -300,305 +347,393 @@ export default function RegistrationPage() {
           <div className="relative mt-12 grid grid-cols-3 text-center">
             <div className="absolute left-[16.66%] right-[16.66%] top-6 border-t border-dashed border-[#d8c3ab]" />
 
-            {[
-              ["1", "Vos informations"],
-              ["2", "Votre formation"],
-              ["3", "Confirmation"],
-            ].map(([number, label], index) => (
-              <div key={number} className="relative z-10">
-                <span
-                  className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full border font-bold ${
-                    index === 0
-                      ? "border-[#df171d] bg-[#df171d] text-white"
-                      : "border-[#d8c3ab] bg-[#fffdf8] text-[#746c63]"
-                  }`}
-                >
-                  {number}
-                </span>
+            {stepItems.map((step) => {
+              const isCompleted = submitted || currentStep > step.number;
+              const isActive = !submitted && currentStep === step.number;
 
-                <p
-                  className={`mt-4 text-sm font-semibold ${
-                    index === 0 ? "text-[#df171d]" : "text-[#686158]"
-                  }`}
-                >
-                  {number}. {label}
-                </p>
-              </div>
-            ))}
+              return (
+                <div key={step.number} className="relative z-10">
+                  <span
+                    className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full border font-bold transition ${
+                      isCompleted
+                        ? "border-green-600 bg-green-600 text-white"
+                        : isActive
+                        ? "border-[#df171d] bg-[#df171d] text-white"
+                        : "border-[#d8c3ab] bg-[#fffdf8] text-[#746c63]"
+                    }`}
+                  >
+                    {isCompleted ? <Check size={20} /> : step.number}
+                  </span>
+
+                  <p
+                    className={`mt-4 text-sm font-semibold transition ${
+                      isCompleted
+                        ? "text-green-700"
+                        : isActive
+                        ? "text-[#df171d]"
+                        : "text-[#686158]"
+                    }`}
+                  >
+                    {step.label}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </section>
 
-        {/* FORMULAIRE */}
+        {/* FORMULAIRE MULTI-ÉTAPES */}
         <section className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
           {submitted ? (
-            <div className="mx-auto max-w-3xl rounded-3xl border border-green-200 bg-green-50 p-10 text-center">
+            <div className="mx-auto max-w-3xl rounded-3xl border border-green-200 bg-green-50 p-10 text-center shadow-sm">
               <CheckCircle2 size={60} className="mx-auto text-green-600" />
 
               <h2 className="mt-6 font-serif text-3xl font-bold text-green-800">
-                Votre demande a bien été enregistrée
+                Votre inscription a bien été enregistrée !
               </h2>
 
               <p className="mx-auto mt-4 max-w-xl leading-7 text-green-700">
-                Merci {fullName || ""}. Notre équipe vous contactera pour
-                vérifier vos informations et confirmer la suite de votre
-                inscription en niveau {selectedLevel} ({selectedFormat}).
+                Merci <span className="font-semibold">{fullName}</span>. Votre
+                demande d’inscription en niveau{" "}
+                <span className="font-semibold">{selectedLevel}</span> (
+                {selectedFormat}) a bien été transmise à notre équipe. Nous
+                vous contacterons très prochainement pour la suite.
               </p>
 
-              <button
-                type="button"
-                onClick={() => setSubmitted(false)}
-                className="mt-7 rounded-lg bg-[#df171d] px-6 py-3 font-semibold text-white"
+              <Link
+                href="/"
+                className="mt-8 inline-flex items-center gap-2 rounded-lg bg-[#df171d] px-7 py-3.5 font-semibold text-white transition hover:bg-[#bd1117]"
               >
-                Modifier ma demande
-              </button>
+                Retour à l’accueil
+                <ArrowRight size={18} />
+              </Link>
             </div>
           ) : (
-            <form
-              onSubmit={submitRegistration}
-              className="grid overflow-hidden rounded-3xl border border-[#e6d8c7] bg-[#fffdf8] shadow-[0_24px_70px_rgba(71,53,35,0.12)] lg:grid-cols-[1.4fr_0.6fr]"
-            >
+            <div className="grid overflow-hidden rounded-3xl border border-[#e6d8c7] bg-[#fffdf8] shadow-[0_24px_70px_rgba(71,53,35,0.12)] lg:grid-cols-[1.4fr_0.6fr]">
               <div className="p-7 md:p-10">
-                <h2 className="font-serif text-2xl font-bold">
-                  Informations personnelles
-                </h2>
-
                 {errorMsg && (
-                  <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-[#bd1117]">
+                  <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-[#bd1117]">
                     {errorMsg}
                   </div>
                 )}
 
-                <div className="mt-7 grid gap-5 md:grid-cols-2">
-                  <FormField label="Nom et prénom">
-                    <input
-                      type="text"
-                      name="fullName"
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Entrez votre nom et prénom"
-                      className="registration-input"
-                    />
-                  </FormField>
+                {/* ÉTAPE 1 : VOS INFORMATIONS */}
+                {currentStep === 1 && (
+                  <form onSubmit={handleNextStep}>
+                    <h2 className="font-serif text-2xl font-bold">
+                      1. Vos informations personnelles
+                    </h2>
+                    <p className="mt-1 text-sm text-[#746c63]">
+                      Renseignez vos coordonnées pour préparer votre dossier.
+                    </p>
 
-                  <FormField label="Date de naissance">
-                    <input
-                      type="date"
-                      name="birthDate"
-                      required
-                      value={birthDate}
-                      onChange={(e) => setBirthDate(e.target.value)}
-                      className="registration-input"
-                    />
-                  </FormField>
+                    <div className="mt-7 grid gap-5 md:grid-cols-2">
+                      <FormField label="Nom et prénom">
+                        <input
+                          type="text"
+                          name="fullName"
+                          required
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          placeholder="Entrez votre nom et prénom"
+                          className="registration-input"
+                        />
+                      </FormField>
 
-                  <FormField label="Adresse e-mail">
-                    <input
-                      type="email"
-                      name="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="exemple@email.com"
-                      className="registration-input"
-                    />
-                  </FormField>
+                      <FormField label="Date de naissance">
+                        <input
+                          type="date"
+                          name="birthDate"
+                          required
+                          value={birthDate}
+                          onChange={(e) => setBirthDate(e.target.value)}
+                          className="registration-input"
+                        />
+                      </FormField>
 
-                  <FormField label="Téléphone">
-                    <div className="flex">
-                      <span className="flex items-center rounded-l-lg border border-r-0 border-[#e6d8c7] bg-[#f1e7da] px-3 text-sm">
-                        +216
-                      </span>
+                      <FormField label="Adresse e-mail">
+                        <input
+                          type="email"
+                          name="email"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="exemple@email.com"
+                          className="registration-input"
+                        />
+                      </FormField>
 
-                      <input
-                        type="tel"
-                        name="phone"
-                        required
-                        pattern="[0-9]{8}"
-                        maxLength={8}
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="XX XXX XXX"
-                        className="w-full rounded-r-lg border border-[#e6d8c7] bg-[#fffdf8] px-4 py-3.5 outline-none transition placeholder:text-[#9b9186] focus:border-[#df171d] focus:ring-2 focus:ring-[#df171d]/10"
-                      />
+                      <FormField label="Téléphone">
+                        <div className="flex">
+                          <span className="flex items-center rounded-l-lg border border-r-0 border-[#e6d8c7] bg-[#f1e7da] px-3 text-sm">
+                            +216
+                          </span>
+
+                          <input
+                            type="tel"
+                            name="phone"
+                            required
+                            pattern="[0-9]{8}"
+                            maxLength={8}
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                            placeholder="XX XXX XXX"
+                            className="w-full rounded-r-lg border border-[#e6d8c7] bg-[#fffdf8] px-4 py-3.5 outline-none transition placeholder:text-[#9b9186] focus:border-[#df171d] focus:ring-2 focus:ring-[#df171d]/10"
+                          />
+                        </div>
+                      </FormField>
+
+                      <div className="md:col-span-2">
+                        <FormField label="Adresse">
+                          <input
+                            type="text"
+                            name="address"
+                            required
+                            value={address}
+                            onChange={(e) => setAddress(e.target.value)}
+                            placeholder="Entrez votre adresse complète"
+                            className="registration-input"
+                          />
+                        </FormField>
+                      </div>
                     </div>
-                  </FormField>
 
-                  <div className="md:col-span-2">
-                    <FormField label="Adresse">
-                      <input
-                        type="text"
-                        name="address"
-                        required
-                        value={address}
-                        onChange={(e) => setAddress(e.target.value)}
-                        placeholder="Entrez votre adresse complète"
-                        className="registration-input"
-                      />
-                    </FormField>
-                  </div>
-
-                  <div className="md:col-span-2">
-                    <FormField label="Ville">
-                      <input
-                        type="text"
-                        name="city"
-                        required
-                        value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        placeholder="Entrez votre ville"
-                        className="registration-input"
-                      />
-                    </FormField>
-                  </div>
-                </div>
-
-                <div className="my-9 border-t border-[#e6d8c7]" />
-
-                <h2 className="font-serif text-2xl font-bold">
-                  Choisissez votre formation
-                </h2>
-
-                <p className="mt-6 text-sm font-semibold">Niveau souhaité</p>
-
-                <div className="mt-3 grid grid-cols-4 gap-3 sm:grid-cols-8">
-                  {levels.map((level) => (
-                    <button
-                      key={level}
-                      type="button"
-                      onClick={() => setSelectedLevel(level)}
-                      className={`rounded-lg border px-2 py-3 text-sm transition ${
-                        selectedLevel === level
-                          ? "border-[#df171d] bg-[#df171d] font-semibold text-white"
-                          : "border-[#e6d8c7] bg-[#fffdf8] hover:border-[#df171d] hover:bg-[#f8e8e5] hover:text-[#df171d]"
-                      }`}
-                    >
-                      {level}
-                    </button>
-                  ))}
-                </div>
-
-                <p className="mt-7 text-sm font-semibold">Format du cours</p>
-
-                <div className="mt-3 grid gap-4 md:grid-cols-3">
-                  {formats.map((format) => {
-                    const Icon = format.icon;
-
-                    return (
+                    <div className="mt-9 flex justify-end">
                       <button
-                        key={format.value}
-                        type="button"
-                        onClick={() => setSelectedFormat(format.value)}
-                        className={`rounded-xl border p-5 text-left transition ${
-                          selectedFormat === format.value
-                            ? "border-[#df171d] bg-[#f8e8e5]"
-                            : "border-[#e6d8c7] bg-[#fffdf8] hover:border-[#df171d] hover:bg-[#fbf7f0]"
-                        }`}
+                        type="submit"
+                        className="flex items-center gap-2 rounded-lg bg-[#df171d] px-8 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
                       >
-                        <Icon size={28} className="text-[#df171d]" />
-
-                        <p className="mt-4 font-semibold">{format.value}</p>
-
-                        <p className="mt-1 text-xs text-[#746c63]">
-                          {format.description}
-                        </p>
+                        Continuer vers votre formation
+                        <ArrowRight size={18} />
                       </button>
-                    );
-                  })}
-                </div>
+                    </div>
+                  </form>
+                )}
 
-                <p className="mt-7 text-sm font-semibold">Disponibilité</p>
+                {/* ÉTAPE 2 : VOTRE FORMATION */}
+                {currentStep === 2 && (
+                  <form onSubmit={handleNextStep}>
+                    <h2 className="font-serif text-2xl font-bold">
+                      2. Choisissez votre formation
+                    </h2>
+                    <p className="mt-1 text-sm text-[#746c63]">
+                      Sélectionnez le niveau, le format et vos disponibilités.
+                    </p>
 
-                <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-                  {availabilities.map((availability) => {
-                    const Icon = availability.icon;
+                    <p className="mt-7 text-sm font-semibold">
+                      Niveau souhaité
+                    </p>
 
-                    return (
+                    <div className="mt-3 grid grid-cols-4 gap-3 sm:grid-cols-8">
+                      {levels.map((level) => (
+                        <button
+                          key={level}
+                          type="button"
+                          onClick={() => setSelectedLevel(level)}
+                          className={`rounded-lg border px-2 py-3 text-sm transition ${
+                            selectedLevel === level
+                              ? "border-[#df171d] bg-[#df171d] font-semibold text-white"
+                              : "border-[#e6d8c7] bg-[#fffdf8] hover:border-[#df171d] hover:bg-[#f8e8e5] hover:text-[#df171d]"
+                          }`}
+                        >
+                          {level}
+                        </button>
+                      ))}
+                    </div>
+
+                    <p className="mt-7 text-sm font-semibold">Format du cours</p>
+
+                    <div className="mt-3 grid gap-4 md:grid-cols-3">
+                      {formats.map((format) => {
+                        const Icon = format.icon;
+
+                        return (
+                          <button
+                            key={format.value}
+                            type="button"
+                            onClick={() => setSelectedFormat(format.value)}
+                            className={`rounded-xl border p-5 text-left transition ${
+                              selectedFormat === format.value
+                                ? "border-[#df171d] bg-[#f8e8e5]"
+                                : "border-[#e6d8c7] bg-[#fffdf8] hover:border-[#df171d] hover:bg-[#fbf7f0]"
+                            }`}
+                          >
+                            <Icon size={28} className="text-[#df171d]" />
+
+                            <p className="mt-4 font-semibold">{format.value}</p>
+
+                            <p className="mt-1 text-xs text-[#746c63]">
+                              {format.description}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <p className="mt-7 text-sm font-semibold">Disponibilité</p>
+
+                    <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+                      {availabilities.map((availability) => {
+                        const Icon = availability.icon;
+
+                        return (
+                          <button
+                            key={availability.value}
+                            type="button"
+                            onClick={() =>
+                              setSelectedAvailability(availability.value)
+                            }
+                            className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-3 text-sm transition ${
+                              selectedAvailability === availability.value
+                                ? "border-[#df171d] bg-[#f8e8e5] text-[#df171d]"
+                                : "border-[#e6d8c7] bg-[#fffdf8] hover:border-[#df171d] hover:bg-[#fbf7f0]"
+                            }`}
+                          >
+                            <Icon size={18} />
+                            {availability.value}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <label className="mt-7 flex items-start gap-3 text-sm text-[#686158]">
+                      <input
+                        type="checkbox"
+                        required
+                        checked={acceptedPrivacy}
+                        onChange={(e) => setAcceptedPrivacy(e.target.checked)}
+                        className="mt-1 h-4 w-4 accent-[#df171d]"
+                      />
+
+                      <span>
+                        J’accepte la{" "}
+                        <Link
+                          href="/privacy"
+                          className="text-[#df171d] underline"
+                        >
+                          politique de confidentialité
+                        </Link>
+                        .
+                      </span>
+                    </label>
+
+                    <div className="mt-9 flex flex-wrap items-center justify-between gap-4">
                       <button
-                        key={availability.value}
                         type="button"
-                        onClick={() =>
-                          setSelectedAvailability(availability.value)
-                        }
-                        className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-3 text-sm transition ${
-                          selectedAvailability === availability.value
-                            ? "border-[#df171d] bg-[#f8e8e5] text-[#df171d]"
-                            : "border-[#e6d8c7] bg-[#fffdf8] hover:border-[#df171d] hover:bg-[#fbf7f0]"
-                        }`}
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setCurrentStep(1);
+                          scrollToRegistration();
+                        }}
+                        className="flex items-center gap-2 rounded-lg border border-[#e6d8c7] bg-[#fffdf8] px-6 py-4 font-semibold text-[#211f1c] transition hover:border-[#df171d] hover:text-[#df171d]"
                       >
-                        <Icon size={18} />
-                        {availability.value}
+                        <ArrowLeft size={18} />
+                        Retour
                       </button>
-                    );
-                  })}
-                </div>
 
-                <label className="mt-6 flex items-center gap-3 text-sm text-[#686158]">
-                  <input
-                    type="checkbox"
-                    name="placementTest"
-                    checked={placementTest}
-                    onChange={(e) => setPlacementTest(e.target.checked)}
-                    className="h-4 w-4 accent-[#df171d]"
-                  />
-                  Je souhaite passer un test de niveau
-                </label>
+                      <button
+                        type="submit"
+                        className="flex items-center gap-2 rounded-lg bg-[#df171d] px-8 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
+                      >
+                        Continuer vers la confirmation
+                        <ArrowRight size={18} />
+                      </button>
+                    </div>
+                  </form>
+                )}
 
-                <div className="mt-6">
-                  <label
-                    htmlFor="message"
-                    className="mb-2 block text-sm font-semibold"
-                  >
-                    Votre message{" "}
-                    <span className="font-normal text-[#8f867d]">
-                      (facultatif)
-                    </span>
-                  </label>
+                {/* ÉTAPE 3 : CONFIRMATION (LECTURE SEULE) */}
+                {currentStep === 3 && (
+                  <div>
+                    <h2 className="font-serif text-2xl font-bold">
+                      3. Confirmation de votre inscription
+                    </h2>
+                    <p className="mt-1 text-sm text-[#746c63]">
+                      Vérifiez vos informations ci-dessous avant de valider
+                      définitivement votre inscription.
+                    </p>
 
-                  <textarea
-                    id="message"
-                    name="message"
-                    rows={5}
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder="Dites-nous-en plus sur vos objectifs ou besoins spécifiques..."
-                    className="registration-input resize-none"
-                  />
-                </div>
+                    <div className="mt-7 space-y-6">
+                      <div className="rounded-2xl border border-[#e6d8c7] bg-[#fbf7f0] p-6">
+                        <h3 className="font-serif text-lg font-bold text-[#211f1c]">
+                          Informations personnelles
+                        </h3>
 
-                <label className="mt-6 flex items-start gap-3 text-sm text-[#686158]">
-                  <input
-                    type="checkbox"
-                    required
-                    className="mt-1 h-4 w-4 accent-[#df171d]"
-                  />
+                        <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+                          <SummaryItem label="Nom et prénom" value={fullName} />
+                          <SummaryItem
+                            label="Date de naissance"
+                            value={birthDate}
+                          />
+                          <SummaryItem label="Adresse e-mail" value={email} />
+                          <SummaryItem
+                            label="Téléphone"
+                            value={`+216 ${phone}`}
+                          />
+                          <div className="sm:col-span-2">
+                            <SummaryItem label="Adresse" value={address} />
+                          </div>
+                        </dl>
+                      </div>
 
-                  <span>
-                    J’accepte la{" "}
-                    <Link href="/privacy" className="text-[#df171d] underline">
-                      politique de confidentialité
-                    </Link>
-                    .
-                  </span>
-                </label>
+                      <div className="rounded-2xl border border-[#e6d8c7] bg-[#fbf7f0] p-6">
+                        <h3 className="font-serif text-lg font-bold text-[#211f1c]">
+                          Formation choisie
+                        </h3>
 
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="mx-auto mt-8 flex items-center gap-2 rounded-lg bg-[#df171d] px-8 py-4 font-semibold text-white transition hover:bg-[#bd1117] disabled:opacity-60"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 size={18} className="animate-spin" />
-                      Envoi en cours...
-                    </>
-                  ) : (
-                    <>
-                      Continuer l’inscription
-                      <ArrowRight size={18} />
-                    </>
-                  )}
-                </button>
+                        <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-3">
+                          <SummaryItem
+                            label="Niveau souhaité"
+                            value={selectedLevel}
+                          />
+                          <SummaryItem
+                            label="Format du cours"
+                            value={selectedFormat}
+                          />
+                          <SummaryItem
+                            label="Disponibilité"
+                            value={selectedAvailability}
+                          />
+                        </dl>
+                      </div>
+                    </div>
+
+                    <div className="mt-9 flex flex-wrap items-center justify-between gap-4">
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setCurrentStep(2);
+                          scrollToRegistration();
+                        }}
+                        className="flex items-center gap-2 rounded-lg border border-[#e6d8c7] bg-[#fffdf8] px-6 py-4 font-semibold text-[#211f1c] transition hover:border-[#df171d] hover:text-[#df171d] disabled:opacity-50"
+                      >
+                        <ArrowLeft size={18} />
+                        Retour
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={submitRegistration}
+                        className="flex items-center gap-2 rounded-lg bg-[#df171d] px-8 py-4 font-semibold text-white transition hover:bg-[#bd1117] disabled:opacity-60"
+                      >
+                        {submitting ? (
+                          <>
+                            <Loader2 size={18} className="animate-spin" />
+                            Validation en cours...
+                          </>
+                        ) : (
+                          <>
+                            Confirmer mon inscription
+                            <CheckCircle2 size={18} />
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* COLONNE DROITE */}
@@ -668,7 +803,7 @@ export default function RegistrationPage() {
                 <div className="pointer-events-none absolute -bottom-16 -right-28 h-52 w-[420px] rounded-[50%] border border-[#e7aa18]" />
                 <div className="pointer-events-none absolute -bottom-24 -right-24 h-52 w-[440px] rounded-[50%] border border-[#171717]" />
               </aside>
-            </form>
+            </div>
           )}
         </section>
 
@@ -788,6 +923,15 @@ export default function RegistrationPage() {
 
       <Footer />
     </>
+  );
+}
+
+function SummaryItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs text-[#746c63]">{label}</dt>
+      <dd className="mt-1 font-semibold text-[#211f1c]">{value}</dd>
+    </div>
   );
 }
 

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
-  Bell,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -18,7 +17,6 @@ import {
   Mail,
   MapPin,
   MessageCircle,
-  Monitor,
   MoreVertical,
   Phone,
   Plus,
@@ -46,7 +44,6 @@ interface ConsultationItem {
   city: string;
   course: string;
   level: "A1" | "A2" | "B1" | "B2";
-  format: "Présentiel" | "En ligne" | "Hybride";
   date: string;
   time: string;
   message: string;
@@ -76,11 +73,6 @@ function normalizeLevel(raw: unknown, course: string): "A1" | "A2" | "B1" | "B2"
   return "A1";
 }
 
-function normalizeFormat(raw: unknown): "Présentiel" | "En ligne" | "Hybride" {
-  if (raw === "En ligne" || raw === "Hybride") return raw;
-  return "Présentiel";
-}
-
 function normalizeStatus(raw: unknown): ConsultationStatus {
   if (
     raw === "Confirmée" ||
@@ -95,6 +87,17 @@ function normalizeStatus(raw: unknown): ConsultationStatus {
 
 function formatDateLabel(rawDate: unknown, createdAt: unknown): string {
   if (typeof rawDate === "string" && rawDate.trim()) {
+    const isoMatch = rawDate.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (isoMatch) {
+      const parsed = new Date(`${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}T00:00:00`);
+      if (!Number.isNaN(parsed.getTime())) {
+        return parsed.toLocaleDateString("fr-FR", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        });
+      }
+    }
     return rawDate.trim();
   }
   if (typeof createdAt === "string" && createdAt.trim()) {
@@ -108,6 +111,18 @@ function formatDateLabel(rawDate: unknown, createdAt: unknown): string {
     }
   }
   return "Aujourd’hui";
+}
+
+function toIsoDateInput(dateLabel: string): string {
+  const trimmed = dateLabel.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString().slice(0, 10);
+  }
+  return new Date().toISOString().slice(0, 10);
 }
 
 function formatTimeLabel(rawTime: unknown, createdAt: unknown): string {
@@ -143,9 +158,14 @@ function mapRowToConsultation(row: Record<string, unknown>): ConsultationItem {
     city: String(row.city ?? "Tunis").trim(),
     course,
     level: normalizeLevel(row.level, course),
-    format: normalizeFormat(row.format),
-    date: formatDateLabel(row.date_label ?? row.date, createdAt),
-    time: formatTimeLabel(row.time_label ?? row.time, createdAt),
+    date: formatDateLabel(
+      row.desired_date ?? row.desiredDate ?? row.date_label ?? row.date,
+      createdAt
+    ),
+    time: formatTimeLabel(
+      row.desired_time ?? row.desiredTime ?? row.time_label ?? row.time,
+      createdAt
+    ),
     message: String(row.message ?? "").trim() || "Aucun message renseigné.",
     status: normalizeStatus(row.status),
   };
@@ -159,7 +179,6 @@ export default function AdminConsultationsPage() {
   const [activeTab, setActiveTab] = useState<"Toutes" | ConsultationStatus>(
     "Toutes"
   );
-  const [selectedFormat, setSelectedFormat] = useState<string>("all");
   const [selectedLevel, setSelectedLevel] = useState<string>("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [openedAction, setOpenedAction] = useState<string | null>(null);
@@ -201,8 +220,6 @@ export default function AdminConsultationsPage() {
   const filteredConsultations = useMemo(() => {
     return consultations.filter((item) => {
       const matchesTab = activeTab === "Toutes" || item.status === activeTab;
-      const matchesFormat =
-        selectedFormat === "all" || item.format === selectedFormat;
       const matchesLevel =
         selectedLevel === "all" || item.level === selectedLevel;
 
@@ -215,9 +232,9 @@ export default function AdminConsultationsPage() {
         item.phone.toLowerCase().includes(q) ||
         item.email.toLowerCase().includes(q);
 
-      return matchesTab && matchesFormat && matchesLevel && matchesSearch;
+      return matchesTab && matchesLevel && matchesSearch;
     });
-  }, [consultations, activeTab, selectedFormat, selectedLevel, searchQuery]);
+  }, [consultations, activeTab, selectedLevel, searchQuery]);
 
   const selectedItem =
     consultations.find((item) => item.id === detailId) ?? null;
@@ -275,6 +292,76 @@ export default function AdminConsultationsPage() {
     } finally {
       setMutatingId(null);
       setOpenedAction(null);
+    }
+  }
+
+  async function updateSchedule(id: string, rawDate: string, rawTime: string) {
+    setMutatingId(id);
+    setErrorMsg("");
+    const formattedDate = formatDateLabel(rawDate, null);
+    const formattedTime = rawTime.trim() || "À planifier";
+
+    try {
+      const response = await fetch(`/api/consultations/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: formattedDate,
+          time: formattedTime,
+          date_label: formattedDate,
+          time_label: formattedTime,
+          desired_date: rawDate,
+          desired_time: formattedTime,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          data.error || "Échec de la mise à jour de la date souhaitée."
+        );
+      }
+
+      const updatedRow =
+        data && typeof data.consultation === "object" && data.consultation !== null
+          ? (data.consultation as Record<string, unknown>)
+          : null;
+
+      setConsultations((current) =>
+        current.map((item) => {
+          if (item.id !== id) return item;
+          return {
+            ...item,
+            date: updatedRow
+              ? formatDateLabel(
+                  updatedRow.desired_date ??
+                    updatedRow.desiredDate ??
+                    updatedRow.date_label ??
+                    updatedRow.date ??
+                    formattedDate,
+                  null
+                )
+              : formattedDate,
+            time: updatedRow
+              ? formatTimeLabel(
+                  updatedRow.desired_time ??
+                    updatedRow.desiredTime ??
+                    updatedRow.time_label ??
+                    updatedRow.time ??
+                    formattedTime,
+                  null
+                )
+              : formattedTime,
+          };
+        })
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Erreur lors de la mise à jour de la date."
+      );
+    } finally {
+      setMutatingId(null);
     }
   }
 
@@ -373,7 +460,6 @@ export default function AdminConsultationsPage() {
       "Email",
       "Téléphone",
       "Formation",
-      "Format",
       "Date",
       "Horaire",
       "Statut",
@@ -385,7 +471,6 @@ export default function AdminConsultationsPage() {
         `"${c.email}"`,
         `"${c.phone}"`,
         `"${c.course}"`,
-        `"${c.format}"`,
         `"${c.date}"`,
         `"${c.time}"`,
         `"${c.status}"`,
@@ -440,18 +525,6 @@ export default function AdminConsultationsPage() {
               className="h-12 w-full rounded-xl border border-[#e4d1bb] bg-[#fffaf4] pl-11 pr-4 text-sm outline-none focus:border-[#e9151d] focus:ring-4 focus:ring-[#e9151d]/10"
             />
           </label>
-
-          <button
-            type="button"
-            onClick={fetchConsultations}
-            className="relative flex h-12 w-12 items-center justify-center rounded-xl border border-[#e4d1bb] bg-[#fffaf4]"
-            aria-label="Actualiser les notifications"
-          >
-            <Bell size={21} />
-            <span className="absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#e9151d] px-1 text-xs font-bold text-white">
-              {pendingCount}
-            </span>
-          </button>
 
           <button
             type="button"
@@ -553,24 +626,12 @@ export default function AdminConsultationsPage() {
                 { value: "B2", label: "Niveau B2" },
               ]}
             />
-            <FilterSelect
-              label="Format"
-              value={selectedFormat}
-              onChange={setSelectedFormat}
-              options={[
-                { value: "all", label: "Format" },
-                { value: "Présentiel", label: "Présentiel" },
-                { value: "En ligne", label: "En ligne" },
-                { value: "Hybride", label: "Hybride" },
-              ]}
-            />
             <button
               type="button"
               onClick={() => {
                 setSearchQuery("");
                 setActiveTab("Toutes");
                 setSelectedLevel("all");
-                setSelectedFormat("all");
               }}
               className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e4d1bb] bg-[#fffaf4] hover:border-[#e9151d]"
               title="Réinitialiser les filtres"
@@ -600,7 +661,7 @@ export default function AdminConsultationsPage() {
             </div>
           ) : (
             <div className="overflow-x-auto px-2 pb-2">
-              <table className="w-full min-w-[1080px] table-fixed text-left text-sm xl:min-w-0">
+              <table className="w-full min-w-[980px] table-fixed text-left text-sm xl:min-w-0">
                 <thead className="bg-[#f2e6d7] text-[#51473f]">
                   <tr>
                     <th className="w-9 rounded-l-xl px-2 py-2.5">
@@ -609,12 +670,11 @@ export default function AdminConsultationsPage() {
                         onChange={toggleAll}
                       />
                     </th>
-                    <th className="w-[19%] px-2 py-2.5">Candidat</th>
-                    <th className="w-[14%] px-2 py-2.5">Formation</th>
-                    <th className="w-[10%] px-2 py-2.5">Format</th>
-                    <th className="w-[15%] px-2 py-2.5">Date &amp; Heure</th>
-                    <th className="w-[14%] px-2 py-2.5">Téléphone</th>
-                    <th className="w-[12%] px-2 py-2.5">Statut</th>
+                    <th className="w-[22%] px-2 py-2.5">Candidat</th>
+                    <th className="w-[16%] px-2 py-2.5">Formation</th>
+                    <th className="w-[17%] px-2 py-2.5">Date &amp; Heure</th>
+                    <th className="w-[15%] px-2 py-2.5">Téléphone</th>
+                    <th className="w-[13%] px-2 py-2.5">Statut</th>
                     <th className="w-12 rounded-r-xl px-2 py-2.5 text-center">
                       Action
                     </th>
@@ -666,7 +726,6 @@ export default function AdminConsultationsPage() {
                         </td>
 
                         <td className="truncate px-3 py-3">{item.course}</td>
-                        <td className="truncate px-3 py-3">{item.format}</td>
                         <td className="truncate px-3 py-3">
                           <span className="font-semibold">{item.date}</span>
                           <span className="ml-1 text-xs text-[#686158]">
@@ -809,7 +868,11 @@ export default function AdminConsultationsPage() {
       {selectedItem && (
         <DetailsPanel
           item={selectedItem}
+          saving={mutatingId === selectedItem.id}
           onClose={() => setDetailId(null)}
+          onSaveSchedule={(dateVal, timeVal) =>
+            updateSchedule(selectedItem.id, dateVal, timeVal)
+          }
           onConfirm={() => changeStatus(selectedItem.id, "Confirmée")}
           onRefuse={() => changeStatus(selectedItem.id, "Refusée")}
         />
@@ -982,15 +1045,37 @@ function ActionButton({
 
 function DetailsPanel({
   item,
+  saving,
   onClose,
+  onSaveSchedule,
   onConfirm,
   onRefuse,
 }: {
   item: ConsultationItem;
+  saving: boolean;
   onClose: () => void;
+  onSaveSchedule: (dateVal: string, timeVal: string) => Promise<void>;
   onConfirm: () => void;
   onRefuse: () => void;
 }) {
+  const [dateInput, setDateInput] = useState(() => toIsoDateInput(item.date));
+  const [timeInput, setTimeInput] = useState(
+    item.time === "À planifier" ? "" : item.time
+  );
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    setDateInput(toIsoDateInput(item.date));
+    setTimeInput(item.time === "À planifier" ? "" : item.time);
+    setSavedNotice(false);
+  }, [item.id, item.date, item.time]);
+
+  async function handleSaveDate() {
+    if (!dateInput) return;
+    await onSaveSchedule(dateInput, timeInput);
+    setSavedNotice(true);
+  }
+
   const cleanPhone = item.phone.replace(/\D/g, "");
 
   return (
@@ -1020,7 +1105,7 @@ function DetailsPanel({
             {item.reference}
           </p>
           <p className="mt-1 text-xs text-[#686158]">
-            Demande le {item.date} à {item.time}
+            Créneau actuel : {item.date} à {item.time}
           </p>
         </div>
       </div>
@@ -1030,12 +1115,58 @@ function DetailsPanel({
         <Detail icon={Mail} label="Email" value={item.email} />
         <Detail icon={MapPin} label="Ville" value={item.city} />
         <Detail icon={GraduationCap} label="Formation" value={item.course} />
-        <Detail icon={Monitor} label="Format" value={item.format} />
-        <Detail
-          icon={CalendarDays}
-          label="Créneau souhaité"
-          value={`${item.date} à ${item.time}`}
-        />
+
+        <div className="rounded-xl border border-[#e4d1bb] bg-[#f8eee1] p-3.5">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#211f1c]">
+            <CalendarDays size={16} className="text-[#df171d]" />
+            <span>Modifier la date souhaitée</span>
+          </div>
+
+          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <input
+              type="date"
+              value={dateInput}
+              onChange={(event) => {
+                setDateInput(event.target.value);
+                setSavedNotice(false);
+              }}
+              aria-label="Date souhaitée de consultation"
+              className="h-10 rounded-lg border border-[#e4d1bb] bg-[#fffaf4] px-2.5 text-xs font-semibold outline-none focus:border-[#e9151d]"
+            />
+            <input
+              type="text"
+              value={timeInput}
+              onChange={(event) => {
+                setTimeInput(event.target.value);
+                setSavedNotice(false);
+              }}
+              placeholder="Ex: 14h30"
+              aria-label="Heure souhaitée de consultation"
+              className="h-10 rounded-lg border border-[#e4d1bb] bg-[#fffaf4] px-2.5 text-xs font-semibold outline-none focus:border-[#e9151d]"
+            />
+          </div>
+
+          <div className="mt-2.5 flex items-center justify-between gap-2">
+            {savedNotice ? (
+              <span className="text-xs font-semibold text-[#24723d]">
+                Date mise à jour
+              </span>
+            ) : (
+              <span className="text-[11px] text-[#686158]">
+                {item.date} - {item.time}
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={saving || !dateInput}
+              onClick={handleSaveDate}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#211f1c] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#3a3632] disabled:opacity-50"
+            >
+              {saving && <Loader2 size={13} className="animate-spin" />}
+              Enregistrer la date
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="py-5">

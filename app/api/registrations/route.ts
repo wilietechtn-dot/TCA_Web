@@ -1,3 +1,4 @@
+// app/api/registrations/route.ts
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -39,7 +40,6 @@ export async function POST(request: Request) {
     }
 
     const supabase = createAdminClient();
-    const shortLevel = level.slice(0, 2); // A1, A2, B1, B2
     const formattedPhone = phone.startsWith("+") ? phone : `+216 ${phone}`;
     const dateLabel = new Date().toLocaleDateString("fr-FR", {
       day: "2-digit",
@@ -54,10 +54,13 @@ export async function POST(request: Request) {
         email,
         phone: formattedPhone,
         course: `Allemand ${level}`,
-        level: ["A1", "A2", "B1", "B2"].includes(shortLevel) ? shortLevel : "A1",
+        level,
         format: ["Présentiel", "En ligne", "Hybride"].includes(format)
           ? format
           : "Présentiel",
+        city: String(body.city ?? "").trim() || "Tunis",
+        availability: String(body.availability ?? "").trim() || "Matin",
+        message: String(body.message ?? "").trim() || null,
         date_label: dateLabel,
         status: "En attente",
       })

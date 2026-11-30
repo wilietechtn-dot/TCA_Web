@@ -10,17 +10,28 @@ export async function PATCH(
     const body = await request.json();
     const supabase = createAdminClient();
 
+    const updates: Record<string, unknown> = {};
+    if (body.level !== undefined) updates.level = String(body.level).trim();
+    if (body.title !== undefined) updates.title = String(body.title).trim();
+    if (body.price !== undefined) updates.price = Number(body.price) || 0;
+    if (body.hours !== undefined) updates.hours = Number(body.hours) || 36;
+    if (body.startDate !== undefined || body.start_date !== undefined) {
+      updates.start_date = String(body.startDate ?? body.start_date).trim();
+    }
+    if (body.teacher !== undefined) {
+      updates.teacher = String(body.teacher).trim();
+    }
+    if (body.family !== undefined) updates.family = body.family;
+    if (body.format !== undefined) updates.format = String(body.format).trim();
+    if (body.image !== undefined) updates.image = body.image;
+    if (body.status !== undefined) updates.status = body.status;
+    if (body.description !== undefined) {
+      updates.description = String(body.description).trim();
+    }
+
     const { data, error } = await supabase
       .from("courses")
-      .update({
-        level: body.level,
-        title: body.title,
-        price: body.price,
-        hours: body.hours,
-        start_date: body.startDate,
-        teacher: body.teacher,
-        status: body.status,
-      })
+      .update(updates)
       .eq("id", id)
       .select()
       .single();
@@ -31,7 +42,10 @@ export async function PATCH(
 
     return NextResponse.json({ course: data });
   } catch (err) {
-    return NextResponse.json({ error: (err as Error).message }, { status: 500 });
+    return NextResponse.json(
+      { error: (err as Error).message },
+      { status: 500 }
+    );
   }
 }
 
@@ -50,6 +64,9 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
   } catch (err) {
-    return NextResponse.json({ error: (err as Error).message }, { status: 500 });
+    return NextResponse.json(
+      { error: (err as Error).message },
+      { status: 500 }
+    );
   }
 }

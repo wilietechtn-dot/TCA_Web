@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
-  Bell,
+  BookOpen,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -29,13 +29,21 @@ import {
 } from "lucide-react";
 
 type Status = "Confirmée" | "En attente" | "À contacter" | "Annulée";
-type Payment = "Payé" | "Acompte" | "Non payé";
 type Format = "Présentiel" | "En ligne" | "Hybride";
+
+type CourseOption = {
+  id: string;
+  title: string;
+  level: string;
+  format: string;
+  schedule?: string;
+};
 
 type Registration = {
   id: string;
   name: string;
   initials: string;
+  courseId: string;
   course: string;
   level: string;
   format: Format;
@@ -45,8 +53,6 @@ type Registration = {
   city: string;
   availability: string;
   status: Status;
-  payment: Payment;
-  message: string;
 };
 
 const tabs: Array<{ label: string; value: "Toutes" | Status }> = [
@@ -65,9 +71,11 @@ function getInitials(name: string) {
 }
 
 function normalizeRegistration(row: Record<string, unknown>): Registration {
-  const name = String(row.name ?? row.candidate_name ?? "Candidat").trim();
+  const name = String(row.candidate_name ?? row.name ?? "Candidat").trim();
   const rawCourse = String(row.course ?? "Allemand A1.1").trim();
-  const levelMatch = rawCourse.match(/(A1\.1|A1\.2|A2\.1|A2\.2|B1\.1|B1\.2|B2\.1|B2\.2)/);
+  const levelMatch = rawCourse.match(
+    /(A1\.1|A1\.2|A2\.1|A2\.2|B1\.1|B1\.2|B2\.1|B2\.2)/
+  );
   const level = String(row.level ?? levelMatch?.[1] ?? "A1.1");
 
   const rawFormat = String(row.format ?? "Présentiel");
@@ -84,33 +92,28 @@ function normalizeRegistration(row: Record<string, unknown>): Registration {
       ? rawStatus
       : "En attente";
 
-  const rawPayment = String(row.payment ?? "Non payé");
-  const payment: Payment =
-    rawPayment === "Payé" || rawPayment === "Acompte"
-      ? rawPayment
-      : "Non payé";
-
   return {
     id: String(row.id ?? ""),
     name,
     initials: String(row.initials ?? getInitials(name)),
+    courseId: String(row.course_id ?? ""),
     course: rawCourse,
     level,
     format,
-    date: String(row.date ?? row.date_label ?? ""),
+    date: String(row.date_label ?? row.date ?? ""),
     phone: String(row.phone ?? ""),
     email: String(row.email ?? ""),
     city: String(row.city ?? "Tunis"),
     availability: String(row.availability ?? "Matin"),
     status,
-    payment,
-    message: String(row.message ?? "Aucune remarque particulière."),
   };
 }
 
 export default function AdminRegistrationsPage() {
   const [registrations, setRegistrations] = useState<Registration[]>([]);
+  const [courses, setCourses] = useState<CourseOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState("");
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<"Toutes" | Status>("Toutes");
   const [level, setLevel] = useState("Tous");
@@ -119,22 +122,56 @@ export default function AdminRegistrationsPage() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [actionId, setActionId] = useState<string | null>(null);
 
-  async function loadRegistrations() {
+  const loadData = useCallback(async () => {
     setLoading(true);
+    setErrorMsg("");
     try {
-      const res = await fetch("/api/registrations", { cache: "no-store" });
-      const data = await res.json();
-      if (Array.isArray(data.registrations)) {
-        setRegistrations(data.registrations.map(normalizeRegistration));
+      const [regRes, coursesRes] = await Promise.all([
+        fetch("/api/registrations", { cache: "no-store" }),
+        fetch("/api/courses", { cache: "no-store" }),
+      ]);
+
+      const regData = await regRes.json();
+      if (!regRes.ok) {
+        throw new Error(
+          regData.error || "Impossible de charger les inscriptions."
+        );
       }
+      if (Array.isArray(regData.registrations)) {
+        setRegistrations(regData.registrations.map(normalizeRegistration));
+      }
+
+      if (coursesRes.ok) {
+        const coursesData = await coursesRes.json();
+        const list = Array.isArray(coursesData.courses)
+          ? coursesData.courses
+          : Array.isArray(coursesData)
+          ? coursesData
+          : [];
+        setCourses(
+          list.map((c: Record<string, unknown>) => ({
+            id: String(c.id ?? ""),
+            title: String(c.title ?? c.name ?? "Cours"),
+            level: String(c.level ?? ""),
+            format: String(c.format ?? "Présentiel"),
+            schedule: String(c.schedule ?? ""),
+          }))
+        );
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Erreur lors du chargement des données."
+      );
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    loadRegistrations();
-  }, []);
+    loadData();
+  }, [loadData]);
 
   const counts = useMemo(() => {
     const pending = registrations.filter((r) => r.status === "En attente").length;
@@ -195,58 +232,149 @@ export default function AdminRegistrationsPage() {
   }
 
   async function updateStatus(id: string, status: Status) {
-    const res = await fetch(`/api/registrations/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) {
+    setErrorMsg("");
+    try {
+      const res = await fetch(`/api/registrations/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Échec de la mise à jour du statut.");
+      }
       setRegistrations((current) =>
         current.map((item) => (item.id === id ? { ...item, status } : item))
       );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Erreur lors de la mise à jour."
+      );
+    } finally {
+      setActionId(null);
     }
-    setActionId(null);
+  }
+
+  async function assignCourse(registrationId: string, course: CourseOption) {
+    setErrorMsg("");
+    const nextFormat: Format =
+      course.format === "En ligne" || course.format === "Hybride"
+        ? course.format
+        : "Présentiel";
+
+    const res = await fetch(`/api/registrations/${registrationId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        course_id: course.id,
+        course: course.title,
+        level: course.level || undefined,
+        format: nextFormat,
+        status: "Confirmée",
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setErrorMsg(data.error || "Impossible d'affecter le cours.");
+      return false;
+    }
+
+    setRegistrations((current) =>
+      current.map((item) =>
+        item.id === registrationId
+          ? {
+              ...item,
+              courseId: course.id,
+              course: course.title,
+              level: course.level || item.level,
+              format: nextFormat,
+              status: "Confirmée",
+            }
+          : item
+      )
+    );
+    return true;
   }
 
   async function confirmSelected() {
-    await Promise.all(
-      selectedIds.map((id) =>
-        fetch(`/api/registrations/${id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: "Confirmée" }),
+    if (selectedIds.length === 0) return;
+    setErrorMsg("");
+    try {
+      await Promise.all(
+        selectedIds.map(async (id) => {
+          const res = await fetch(`/api/registrations/${id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: "Confirmée" }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || "Erreur lors de la confirmation.");
+          }
         })
-      )
-    );
-    setRegistrations((current) =>
-      current.map((item) =>
-        selectedIds.includes(item.id) ? { ...item, status: "Confirmée" } : item
-      )
-    );
-    setSelectedIds([]);
+      );
+      setRegistrations((current) =>
+        current.map((item) =>
+          selectedIds.includes(item.id) ? { ...item, status: "Confirmée" } : item
+        )
+      );
+      setSelectedIds([]);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Erreur lors de la confirmation groupée."
+      );
+    }
   }
 
   async function deleteOne(id: string) {
-    const res = await fetch(`/api/registrations/${id}`, { method: "DELETE" });
-    if (res.ok) {
+    setErrorMsg("");
+    try {
+      const res = await fetch(`/api/registrations/${id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Échec de la suppression.");
+      }
       setRegistrations((current) => current.filter((item) => item.id !== id));
       setSelectedIds((current) => current.filter((item) => item !== id));
       if (detailId === id) setDetailId(null);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Erreur lors de la suppression."
+      );
+    } finally {
+      setActionId(null);
     }
-    setActionId(null);
   }
 
   async function deleteSelected() {
-    await Promise.all(
-      selectedIds.map((id) =>
-        fetch(`/api/registrations/${id}`, { method: "DELETE" })
-      )
-    );
-    setRegistrations((current) =>
-      current.filter((item) => !selectedIds.includes(item.id))
-    );
-    if (detailId !== null && selectedIds.includes(detailId)) setDetailId(null);
-    setSelectedIds([]);
+    if (selectedIds.length === 0) return;
+    setErrorMsg("");
+    try {
+      await Promise.all(
+        selectedIds.map(async (id) => {
+          const res = await fetch(`/api/registrations/${id}`, {
+            method: "DELETE",
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || "Échec de la suppression.");
+          }
+        })
+      );
+      setRegistrations((current) =>
+        current.filter((item) => !selectedIds.includes(item.id))
+      );
+      if (detailId !== null && selectedIds.includes(detailId)) setDetailId(null);
+      setSelectedIds([]);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Erreur lors de la suppression groupée."
+      );
+    }
   }
 
   function handleExportCsv() {
@@ -259,27 +387,25 @@ export default function AdminRegistrationsPage() {
       "Email",
       "Ville",
       "Statut",
-      "Paiement",
     ];
-    const rows = filteredRegistrations.map((r) =>
+    const rows = registrations.map((r) =>
       [
-        `"${r.name}"`,
-        `"${r.course}"`,
-        `"${r.format}"`,
-        `"${r.date}"`,
-        `"${r.phone}"`,
-        `"${r.email}"`,
-        `"${r.city}"`,
-        `"${r.status}"`,
-        `"${r.payment}"`,
+        `"${r.name.replace(/"/g, '""')}"`,
+        `"${r.course.replace(/"/g, '""')}"`,
+        `"${r.format.replace(/"/g, '""')}"`,
+        `"${r.date.replace(/"/g, '""')}"`,
+        `"${r.phone.replace(/"/g, '""')}"`,
+        `"${r.email.replace(/"/g, '""')}"`,
+        `"${r.city.replace(/"/g, '""')}"`,
+        `"${r.status.replace(/"/g, '""')}"`,
       ].join(",")
     );
-    const csv = [headers.join(","), ...rows].join("\n");
+    const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", "inscriptions-tca.csv");
+    link.setAttribute("download", "toutes-inscriptions-tca.csv");
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -314,17 +440,6 @@ export default function AdminRegistrationsPage() {
 
           <button
             type="button"
-            className="relative flex h-12 w-12 items-center justify-center rounded-xl border border-[#e4d1bb] bg-[#fffaf4]"
-            aria-label="Notifications"
-          >
-            <Bell size={21} />
-            <span className="absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#e9151d] px-1 text-xs font-bold text-white">
-              {counts.pending}
-            </span>
-          </button>
-
-          <button
-            type="button"
             className="flex h-12 items-center gap-3 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4"
           >
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5eadc] text-sm font-bold">
@@ -336,7 +451,7 @@ export default function AdminRegistrationsPage() {
 
           <button
             type="button"
-            onClick={loadRegistrations}
+            onClick={loadData}
             className="flex h-12 items-center gap-2 rounded-xl bg-[#df171d] px-5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(223,23,29,.2)] hover:bg-[#bd1117]"
           >
             <Plus size={19} />
@@ -344,6 +459,15 @@ export default function AdminRegistrationsPage() {
           </button>
         </div>
       </header>
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-[#df171d]/25 bg-[#fdebea] px-4 py-3 text-sm font-medium text-[#bd1117]"
+        >
+          {errorMsg}
+        </div>
+      )}
 
       <section className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
         <StatCard
@@ -454,7 +578,7 @@ export default function AdminRegistrationsPage() {
             </div>
           ) : (
             <div className="overflow-x-auto px-2 pb-2">
-              <table className="w-full min-w-[1080px] table-fixed text-left text-sm xl:min-w-0">
+              <table className="w-full min-w-[960px] table-fixed text-left text-sm xl:min-w-0">
                 <thead className="bg-[#f2e6d7] text-[#51473f]">
                   <tr>
                     <th className="w-9 rounded-l-xl px-2 py-2.5">
@@ -463,13 +587,12 @@ export default function AdminRegistrationsPage() {
                         onChange={toggleAll}
                       />
                     </th>
-                    <th className="w-[17%] px-2 py-2.5">Candidat</th>
-                    <th className="w-[12%] px-2 py-2.5">Formation</th>
-                    <th className="w-[10%] px-2 py-2.5">Format</th>
-                    <th className="w-[13%] px-2 py-2.5">Date</th>
-                    <th className="w-[14%] px-2 py-2.5">Téléphone</th>
-                    <th className="w-[12%] px-2 py-2.5">Statut</th>
-                    <th className="w-[11%] px-2 py-2.5">Paiement</th>
+                    <th className="w-[20%] px-2 py-2.5">Candidat</th>
+                    <th className="w-[18%] px-2 py-2.5">Formation</th>
+                    <th className="w-[12%] px-2 py-2.5">Format</th>
+                    <th className="w-[14%] px-2 py-2.5">Date</th>
+                    <th className="w-[15%] px-2 py-2.5">Téléphone</th>
+                    <th className="w-[13%] px-2 py-2.5">Statut</th>
                     <th className="w-12 rounded-r-xl px-2 py-2.5 text-center">
                       Action
                     </th>
@@ -512,7 +635,7 @@ export default function AdminRegistrationsPage() {
                             </span>
                           </div>
                         </td>
-                        <td className="truncate px-3 py-3">
+                        <td className="truncate px-3 py-3 font-medium">
                           {registration.course}
                         </td>
                         <td className="truncate px-3 py-3">
@@ -526,9 +649,6 @@ export default function AdminRegistrationsPage() {
                         </td>
                         <td className="px-3 py-3">
                           <StatusBadge status={registration.status} />
-                        </td>
-                        <td className="px-3 py-3">
-                          <PaymentBadge payment={registration.payment} />
                         </td>
                         <td
                           className="relative px-3 py-3 text-center"
@@ -551,12 +671,20 @@ export default function AdminRegistrationsPage() {
 
                           {actionId === registration.id && (
                             <div
-                              className={`absolute right-8 z-30 w-48 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] p-1.5 text-left shadow-[0_14px_35px_rgba(37,31,27,.18)] ${
+                              className={`absolute right-8 z-30 w-52 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] p-1.5 text-left shadow-[0_14px_35px_rgba(37,31,27,.18)] ${
                                 index >= filteredRegistrations.length - 2
                                   ? "bottom-10"
                                   : "top-10"
                               }`}
                             >
+                              <ActionButton
+                                icon={BookOpen}
+                                label="Affecter à un cours"
+                                onClick={() => {
+                                  setDetailId(registration.id);
+                                  setActionId(null);
+                                }}
+                              />
                               <ActionButton
                                 icon={Eye}
                                 label="Voir les détails"
@@ -649,9 +777,13 @@ export default function AdminRegistrationsPage() {
         {selectedRegistration && (
           <DetailsPanel
             registration={selectedRegistration}
+            courses={courses}
             onClose={() => setDetailId(null)}
             onConfirm={() =>
               updateStatus(selectedRegistration.id, "Confirmée")
+            }
+            onAssignCourse={(course) =>
+              assignCourse(selectedRegistration.id, course)
             }
           />
         )}
@@ -800,21 +932,6 @@ function getAvatarColor(status: Status) {
   return "bg-[#ddd6cf] text-[#5f574f]";
 }
 
-function PaymentBadge({ payment }: { payment: Payment }) {
-  const styles: Record<Payment, string> = {
-    Payé: "bg-[#e4f4e8] text-[#24723d]",
-    Acompte: "bg-[#fff1c9] text-[#946b00]",
-    "Non payé": "bg-[#fde1df] text-[#bd1117]",
-  };
-  return (
-    <span
-      className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${styles[payment]}`}
-    >
-      {payment}
-    </span>
-  );
-}
-
 function ActionButton({
   icon: Icon,
   label,
@@ -842,15 +959,40 @@ function ActionButton({
 
 function DetailsPanel({
   registration,
+  courses,
   onClose,
   onConfirm,
+  onAssignCourse,
 }: {
   registration: Registration;
+  courses: CourseOption[];
   onClose: () => void;
   onConfirm: () => void;
+  onAssignCourse: (course: CourseOption) => Promise<boolean>;
 }) {
+  const [selectedCourseId, setSelectedCourseId] = useState(
+    registration.courseId || ""
+  );
+  const [assigning, setAssigning] = useState(false);
+  const [assignedSuccess, setAssignedSuccess] = useState(false);
+
+  useEffect(() => {
+    setSelectedCourseId(registration.courseId || "");
+    setAssignedSuccess(false);
+  }, [registration.id, registration.courseId]);
+
+  async function handleAssign() {
+    const chosen = courses.find((c) => c.id === selectedCourseId);
+    if (!chosen) return;
+    setAssigning(true);
+    setAssignedSuccess(false);
+    const ok = await onAssignCourse(chosen);
+    setAssigning(false);
+    if (ok) setAssignedSuccess(true);
+  }
+
   return (
-    <aside className="fixed bottom-4 right-4 top-4 z-50 w-[360px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_22px_70px_rgba(37,31,27,.28)]">
+    <aside className="fixed bottom-4 right-4 top-4 z-50 w-[380px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_22px_70px_rgba(37,31,27,.28)]">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-extrabold">Détails de l’inscription</h2>
         <button
@@ -879,13 +1021,71 @@ function DetailsPanel({
         </div>
       </div>
 
-      <div className="space-y-4 border-b border-[#eadbc9] py-5">
+      {/* AFFECTATION À UN COURS CRÉÉ */}
+      <div className="border-b border-[#eadbc9] py-5">
+        <label className="flex items-center gap-2 text-sm font-extrabold text-[#211f1c]">
+          <BookOpen size={17} className="text-[#df171d]" />
+          Affecter à un cours existant
+        </label>
+
+        <div className="mt-3 space-y-2.5">
+          <div className="relative">
+            <select
+              value={selectedCourseId}
+              onChange={(e) => {
+                setSelectedCourseId(e.target.value);
+                setAssignedSuccess(false);
+              }}
+              className="h-11 w-full appearance-none rounded-xl border border-[#e4d1bb] bg-[#f8eee1] px-3.5 pr-9 text-xs font-bold outline-none focus:border-[#e9151d]"
+            >
+              <option value="">-- Sélectionner un cours --</option>
+              {courses.map((course) => (
+                <option key={course.id} value={course.id}>
+                  {course.title} {course.level ? `(${course.level})` : ""} —{" "}
+                  {course.format}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              size={15}
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#686158]"
+            />
+          </div>
+
+          <button
+            type="button"
+            disabled={!selectedCourseId || assigning}
+            onClick={handleAssign}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#211f1c] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#3a3631] disabled:opacity-50"
+          >
+            {assigning ? (
+              <>
+                <Loader2 size={15} className="animate-spin" />
+                Affectation...
+              </>
+            ) : (
+              <>
+                <Check size={15} />
+                Affecter et confirmer
+              </>
+            )}
+          </button>
+
+          {assignedSuccess && (
+            <p className="text-xs font-bold text-[#24723d]">
+              Candidat affecté au cours avec succès.
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-4 py-5">
         <Detail icon={Phone} label="Téléphone" value={registration.phone} />
         <Detail icon={Mail} label="Email" value={registration.email} />
         <Detail icon={MapPin} label="Ville" value={registration.city} />
         <Detail
           icon={GraduationCap}
-          label="Formation"
+          label="Formation actuelle"
           value={registration.course}
         />
         <Detail icon={Monitor} label="Format" value={registration.format} />
@@ -894,16 +1094,6 @@ function DetailsPanel({
           label="Disponibilité préférée"
           value={registration.availability}
         />
-      </div>
-
-      <div className="py-5">
-        <p className="flex items-center gap-2 text-sm font-bold">
-          <FileTextIcon />
-          Message du candidat
-        </p>
-        <p className="mt-3 rounded-xl bg-[#f2e6d7] p-4 text-sm leading-6 text-[#514940]">
-          {registration.message}
-        </p>
       </div>
 
       <div className="space-y-3">
@@ -945,14 +1135,6 @@ function Detail({
         <p className="mt-1 text-sm font-medium">{value}</p>
       </div>
     </div>
-  );
-}
-
-function FileTextIcon() {
-  return (
-    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#f9dddd] text-[#df171d]">
-      <Mail size={15} />
-    </span>
   );
 }
 

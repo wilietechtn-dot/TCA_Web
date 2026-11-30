@@ -10,9 +10,16 @@ export async function PATCH(
     const body = await request.json();
     const supabase = createAdminClient();
 
+    const updates: Record<string, unknown> = {};
+    if (body.status !== undefined) updates.status = body.status;
+    if (body.course_id !== undefined) updates.course_id = body.course_id;
+    if (body.course !== undefined) updates.course = body.course;
+    if (body.level !== undefined) updates.level = body.level;
+    if (body.format !== undefined) updates.format = body.format;
+
     const { data, error } = await supabase
       .from("registrations")
-      .update({ status: body.status })
+      .update(updates)
       .eq("id", id)
       .select()
       .single();

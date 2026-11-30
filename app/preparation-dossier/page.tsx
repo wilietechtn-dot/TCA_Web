@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import {
+  ArrowLeft,
   ArrowRight,
   BriefcaseBusiness,
   Building2,
@@ -34,44 +35,111 @@ const projects = [
 ];
 
 const faqs = [
-  ["Quels formats de fichiers sont acceptés ?", "Les documents PDF, JPG et PNG sont acceptés, avec une taille maximale de 10 Mo par fichier."],
-  ["Puis-je compléter mon dossier plus tard ?", "Oui. Votre demande peut être enregistrée et complétée après le premier échange avec notre équipe."],
-  ["Comment mes documents seront-ils utilisés ?", "Ils sont uniquement utilisés pour analyser et préparer votre projet. Ils restent confidentiels."],
-  ["Quand serai-je contacté après l’envoi ?", "Un conseiller TCA vous contactera généralement dans un délai de 24 à 48 heures ouvrables."],
+  [
+    "Quels formats de fichiers sont acceptés ?",
+    "Les documents PDF, JPG et PNG sont acceptés, avec une taille maximale de 10 Mo par fichier.",
+  ],
+  [
+    "Puis-je compléter mon dossier plus tard ?",
+    "Oui. Votre demande peut être enregistrée et complétée après le premier échange avec notre équipe.",
+  ],
+  [
+    "Comment mes documents seront-ils utilisés ?",
+    "Ils sont uniquement utilisés pour analyser et préparer votre projet. Ils restent confidentiels.",
+  ],
+  [
+    "Quand serai-je contacté après l’envoi ?",
+    "Un conseiller TCA vous contactera généralement dans un délai de 24 à 48 heures ouvrables.",
+  ],
 ];
 
-function Field({ label, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+function Field({
+  label,
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement> & { label: string }) {
   return (
     <label className="space-y-2 text-sm font-semibold text-[#211f1c]">
       <span>{label}</span>
-      <input {...props} className="w-full rounded-xl border border-[#e6d8c7] bg-[#fffdf8] px-4 py-3 font-normal outline-none transition placeholder:text-[#9b9186] hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10" />
+      <input
+        {...props}
+        className="w-full rounded-xl border border-[#e6d8c7] bg-[#fffdf8] px-4 py-3 font-normal outline-none transition placeholder:text-[#9b9186] hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
+      />
     </label>
   );
 }
 
-function SelectField({ label, children }: { label: string; children: React.ReactNode }) {
+function SelectField({
+  label,
+  value,
+  onChange,
+  children,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  children: React.ReactNode;
+}) {
   return (
     <label className="space-y-2 text-sm font-semibold text-[#211f1c]">
       <span>{label}</span>
-      <select className="w-full rounded-xl border border-[#e6d8c7] bg-[#fffdf8] px-4 py-3 font-normal outline-none transition focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10">
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-xl border border-[#e6d8c7] bg-[#fffdf8] px-4 py-3 font-normal outline-none transition focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
+      >
         {children}
       </select>
     </label>
   );
 }
 
-function UploadBox({ title, hint, multiple = false }: { title: string; hint: string; multiple?: boolean }) {
+function UploadBox({
+  title,
+  hint,
+  files,
+  onFilesChange,
+  multiple = false,
+}: {
+  title: string;
+  hint: string;
+  files: File[];
+  onFilesChange: (files: File[]) => void;
+  multiple?: boolean;
+}) {
   return (
     <label className="group flex min-h-44 cursor-pointer flex-col justify-between rounded-2xl border border-dashed border-[#d9cbbb] bg-[#fffdf8] p-5 transition hover:border-[#df171d] hover:bg-[#fff9f3]">
-      <input type="file" multiple={multiple} className="hidden" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" />
+      <input
+        type="file"
+        multiple={multiple}
+        className="hidden"
+        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+        onChange={(e) => {
+          const selected = Array.from(e.target.files ?? []);
+          onFilesChange(selected);
+        }}
+      />
       <div>
         <FileText className="mb-4 text-[#df171d]" size={30} />
         <h4 className="font-serif text-lg font-bold">{title}</h4>
         <p className="mt-2 text-sm text-[#686158]">{hint}</p>
-        <p className="mt-1 text-xs text-[#8f867d]">PDF, JPG ou PNG • 10 Mo maximum</p>
+        <p className="mt-1 text-xs text-[#8f867d]">
+          PDF, JPG ou PNG • 10 Mo maximum
+        </p>
+        {files.length > 0 && (
+          <ul className="mt-3 space-y-1 text-xs font-semibold text-[#24723d]">
+            {files.map((file) => (
+              <li key={file.name} className="truncate">
+                ✓ {file.name}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       <span className="mt-4 inline-flex w-fit items-center gap-2 rounded-lg border border-[#df171d] px-4 py-2 text-sm font-semibold text-[#df171d] group-hover:bg-[#df171d] group-hover:text-white">
-        <Upload size={16} /> Choisir {multiple ? "des fichiers" : "un fichier"}
+        <Upload size={16} />{" "}
+        {files.length > 0
+          ? "Modifier"
+          : `Choisir ${multiple ? "des fichiers" : "un fichier"}`}
       </span>
     </label>
   );
@@ -79,15 +147,91 @@ function UploadBox({ title, hint, multiple = false }: { title: string; hint: str
 
 export default function PreparationDossierPage() {
   const [step, setStep] = useState(1);
-  const [project, setProject] = useState("Ausbildung");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
 
-  const nextStep = () => setStep((value) => Math.min(4, value + 1));
-  const previousStep = () => setStep((value) => Math.max(1, value - 1));
+  // Étape 1 : Coordonnées
+  const [fullName, setFullName] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [nationality, setNationality] = useState("");
+
+  // Étape 2 : Votre projet
+  const [project, setProject] = useState("Ausbildung");
+  const [domain, setDomain] = useState("");
+  const [germanLevel, setGermanLevel] = useState("");
+  const [departureDate, setDepartureDate] = useState("");
+  const [motivation, setMotivation] = useState("");
+
+  // Étape 3 : Documents
+  const [cvFiles, setCvFiles] = useState<File[]>([]);
+  const [diplomaFiles, setDiplomaFiles] = useState<File[]>([]);
+  const [transcriptFiles, setTranscriptFiles] = useState<File[]>([]);
+
+  // Étape 4 : Validation
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
+
+  function scrollToForm() {
+    const el = document.getElementById("formulaire");
+    if (el) el.scrollIntoView({ behavior: "smooth" });
+  }
+
+  function nextStep() {
+    setErrorMsg(null);
+
+    if (step === 1) {
+      if (
+        !fullName.trim() ||
+        !birthDate ||
+        !email.trim() ||
+        !phone.trim() ||
+        !address.trim() ||
+        !nationality.trim()
+      ) {
+        setErrorMsg("Veuillez remplir toutes vos coordonnées.");
+        return;
+      }
+    }
+
+    if (step === 2) {
+      if (!domain || !germanLevel) {
+        setErrorMsg(
+          "Veuillez sélectionner votre domaine souhaité et votre niveau d’allemand."
+        );
+        return;
+      }
+    }
+
+    setStep((value) => Math.min(4, value + 1));
+    scrollToForm();
+  }
+
+  function previousStep() {
+    setErrorMsg(null);
+    setStep((value) => Math.max(1, value - 1));
+    scrollToForm();
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMsg(null);
+
+    if (!acceptedPrivacy) {
+      setErrorMsg("Veuillez accepter la politique de confidentialité.");
+      return;
+    }
+
+    setSubmitted(true);
+    scrollToForm();
+  }
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#f6f1e9] text-[#211f1c]">
       <Header />
 
+      {/* HERO */}
       <section className="relative border-b border-[#e6d8c7] bg-[#fbf7f0]">
         <div className="mx-auto grid max-w-7xl lg:grid-cols-2">
           <div className="relative flex min-h-[520px] flex-col justify-center px-6 py-20 lg:px-10">
@@ -95,32 +239,76 @@ export default function PreparationDossierPage() {
             <div className="absolute left-20 top-24 h-80 w-80 rounded-full border border-[#e7aa18]/20" />
             <div className="relative max-w-xl">
               <h1 className="font-serif text-5xl font-bold leading-[1.08] md:text-6xl">
-                Préparez <span className="text-[#df171d]">votre dossier</span><br />pour l’Allemagne
+                Préparez <span className="text-[#df171d]">votre dossier</span>
+                <br />
+                pour l’Allemagne
               </h1>
               <p className="mt-6 max-w-lg text-lg leading-8 text-[#686158]">
-                Déposez vos informations et vos documents. Notre équipe vous accompagne dans la préparation et la vérification de votre dossier.
+                Déposez vos informations et vos documents. Notre équipe vous
+                accompagne dans la préparation et la vérification de votre
+                dossier.
               </p>
               <div className="mt-7 flex flex-wrap gap-6 text-sm font-semibold">
-                <span className="flex items-center gap-2"><LockKeyhole className="text-[#df171d]" size={20} /> Données confidentielles</span>
-                <span className="flex items-center gap-2"><UserRound className="text-[#e7aa18]" size={20} /> Suivi personnalisé</span>
+                <span className="flex items-center gap-2">
+                  <LockKeyhole className="text-[#df171d]" size={20} /> Données
+                  confidentielles
+                </span>
+                <span className="flex items-center gap-2">
+                  <UserRound className="text-[#e7aa18]" size={20} /> Suivi
+                  personnalisé
+                </span>
               </div>
-              <Link href="#formulaire" className="mt-8 inline-flex items-center gap-3 rounded-xl bg-[#df171d] px-6 py-3.5 font-bold text-white shadow-lg shadow-[#df171d]/15 transition hover:bg-[#bd1117]">
+              <Link
+                href="#formulaire"
+                className="mt-8 inline-flex items-center gap-3 rounded-xl bg-[#df171d] px-6 py-3.5 font-bold text-white shadow-lg shadow-[#df171d]/15 transition hover:bg-[#bd1117]"
+              >
                 Commencer ma demande <ArrowRight size={19} />
               </Link>
             </div>
           </div>
 
           <div className="relative min-h-[460px] overflow-hidden rounded-bl-[90px] lg:min-h-[520px]">
-            <Image src="/images/preparation-dossier-hero.png" alt="Conseillère TCA préparant un dossier avec un étudiant" fill priority className="object-cover" />
+            <Image
+              src="/images/preparation-dossier-hero.png"
+              alt="Conseillère TCA préparant un dossier avec un étudiant"
+              fill
+              priority
+              className="object-cover"
+            />
             <div className="absolute inset-0 bg-gradient-to-r from-[#fbf7f0]/15 to-transparent" />
             <div className="absolute left-6 top-24 space-y-4 md:left-8">
               {[
-                { icon: FileCheck2, title: "Dossier structuré", text: "Nous organisons votre dossier étape par étape." },
-                { icon: ShieldCheck, title: "Documents sécurisés", text: "Vos fichiers sont traités en toute confidentialité." },
+                {
+                  icon: FileCheck2,
+                  title: "Dossier structuré",
+                  text: "Nous organisons votre dossier étape par étape.",
+                },
+                {
+                  icon: ShieldCheck,
+                  title: "Documents sécurisés",
+                  text: "Vos fichiers sont traités en toute confidentialité.",
+                },
               ].map(({ icon: Icon, title, text }) => (
-                <div key={title} className="w-64 rounded-2xl border border-[#e6d8c7] bg-[#fffdf8]/95 p-5 shadow-xl backdrop-blur">
-                  <div className="flex gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#df171d] text-white"><Icon size={19} /></span><div><h3 className="font-serif text-lg font-bold">{title}</h3><p className="mt-1 text-xs leading-5 text-[#686158]">{text}</p></div></div>
-                  <div className="mt-4 flex h-1 overflow-hidden rounded-full"><span className="w-1/3 bg-[#211f1c]" /><span className="w-1/3 bg-[#df171d]" /><span className="w-1/3 bg-[#e7aa18]" /></div>
+                <div
+                  key={title}
+                  className="w-64 rounded-2xl border border-[#e6d8c7] bg-[#fffdf8]/95 p-5 shadow-xl backdrop-blur"
+                >
+                  <div className="flex gap-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#df171d] text-white">
+                      <Icon size={19} />
+                    </span>
+                    <div>
+                      <h3 className="font-serif text-lg font-bold">{title}</h3>
+                      <p className="mt-1 text-xs leading-5 text-[#686158]">
+                        {text}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex h-1 overflow-hidden rounded-full">
+                    <span className="w-1/3 bg-[#211f1c]" />
+                    <span className="w-1/3 bg-[#df171d]" />
+                    <span className="w-1/3 bg-[#e7aa18]" />
+                  </div>
                 </div>
               ))}
             </div>
@@ -128,141 +316,553 @@ export default function PreparationDossierPage() {
         </div>
       </section>
 
-      <section id="formulaire" className="relative z-10 mx-auto -mt-8 max-w-7xl px-5 pb-20">
+      {/* FORMULAIRE ÉTAPE PAR ÉTAPE */}
+      <section
+        id="formulaire"
+        className="relative z-10 mx-auto -mt-8 max-w-7xl px-5 pb-20"
+      >
         <div className="rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-6 shadow-xl md:p-8">
           <div className="grid grid-cols-4 gap-2">
             {steps.map((label, index) => {
               const number = index + 1;
+              const isCompleted = submitted || step > number;
+              const isActive = !submitted && step === number;
               return (
-                <button key={label} type="button" onClick={() => setStep(number)} className="relative flex flex-col items-center gap-3 text-center">
-                  {index < 3 && <span className="absolute left-[56%] top-5 hidden h-px w-[88%] border-t border-dashed border-[#cdbdaa] sm:block" />}
-                  <span className={`relative z-10 grid h-10 w-10 place-items-center rounded-full border text-sm font-bold ${step >= number ? "border-[#df171d] bg-[#df171d] text-white" : "border-[#d9cbbb] bg-[#fbf7f0]"}`}>
-                    {step > number ? <Check size={18} /> : number}
+                <div
+                  key={label}
+                  className="relative flex flex-col items-center gap-3 text-center"
+                >
+                  {index < 3 && (
+                    <span className="absolute left-[56%] top-5 hidden h-px w-[88%] border-t border-dashed border-[#cdbdaa] sm:block" />
+                  )}
+                  <span
+                    className={`relative z-10 grid h-10 w-10 place-items-center rounded-full border text-sm font-bold transition ${
+                      isCompleted
+                        ? "border-green-600 bg-green-600 text-white"
+                        : isActive
+                        ? "border-[#df171d] bg-[#df171d] text-white"
+                        : "border-[#d9cbbb] bg-[#fbf7f0]"
+                    }`}
+                  >
+                    {isCompleted ? <Check size={18} /> : number}
                   </span>
-                  <span className={`text-xs font-semibold sm:text-sm ${step === number ? "text-[#df171d]" : "text-[#686158]"}`}>{number}. {label}</span>
-                </button>
+                  <span
+                    className={`text-xs font-semibold sm:text-sm ${
+                      isCompleted
+                        ? "text-green-700"
+                        : isActive
+                        ? "text-[#df171d]"
+                        : "text-[#686158]"
+                    }`}
+                  >
+                    {number}. {label}
+                  </span>
+                </div>
               );
             })}
           </div>
         </div>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_300px]">
-          <form onSubmit={(event) => event.preventDefault()} className="rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-6 shadow-sm md:p-8">
-            <div className="mb-7 flex items-center justify-between border-b border-[#e6d8c7] pb-5">
-              <h2 className="font-serif text-2xl font-bold">{steps[step - 1]}</h2>
-              <span className="text-sm font-semibold text-[#686158]">Étape {step} sur 4</span>
-            </div>
+        {submitted ? (
+          <div className="mx-auto mt-8 max-w-3xl rounded-3xl border border-green-200 bg-green-50 p-10 text-center shadow-sm">
+            <CheckCircle2 size={60} className="mx-auto text-green-600" />
+            <h2 className="mt-6 font-serif text-3xl font-bold text-green-800">
+              Votre dossier a bien été envoyé !
+            </h2>
+            <p className="mx-auto mt-4 max-w-xl leading-7 text-green-700">
+              Merci <span className="font-semibold">{fullName}</span>. Votre
+              demande pour le projet{" "}
+              <span className="font-semibold">{project}</span> a bien été
+              enregistrée. Un conseiller TCA vous contactera sous 24 à 48 heures.
+            </p>
+            <Link
+              href="/"
+              className="mt-8 inline-flex items-center gap-2 rounded-xl bg-[#df171d] px-7 py-3.5 font-bold text-white transition hover:bg-[#bd1117]"
+            >
+              Retour à l’accueil <ArrowRight size={18} />
+            </Link>
+          </div>
+        ) : (
+          <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_300px]">
+            <form
+              onSubmit={handleSubmit}
+              className="rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-6 shadow-sm md:p-8"
+            >
+              <div className="mb-7 flex items-center justify-between border-b border-[#e6d8c7] pb-5">
+                <h2 className="font-serif text-2xl font-bold">
+                  {step}. {steps[step - 1]}
+                </h2>
+                <span className="text-sm font-semibold text-[#686158]">
+                  Étape {step} sur 4
+                </span>
+              </div>
 
-            {step === 1 && (
-              <div className="space-y-8">
+              {errorMsg && (
+                <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-[#bd1117]">
+                  {errorMsg}
+                </div>
+              )}
+
+              {/* ÉTAPE 1 : COORDONNÉES */}
+              {step === 1 && (
                 <section>
-                  <h3 className="mb-5 font-serif text-xl font-bold">Informations du candidat</h3>
+                  <h3 className="mb-5 font-serif text-xl font-bold">
+                    Informations du candidat
+                  </h3>
                   <div className="grid gap-5 md:grid-cols-2">
-                    <Field label="Nom et prénom" placeholder="Entrez votre nom et prénom" />
-                    <Field label="Date de naissance" type="date" />
-                    <Field label="Adresse e-mail" type="email" placeholder="exemple@email.com" />
-                    <Field label="Téléphone" type="tel" placeholder="+216 XX XXX XXX" />
-                    <Field label="Adresse" placeholder="Entrez votre adresse complète" />
-                    <Field label="Ville" placeholder="Entrez votre ville" />
-                    <SelectField label="Nationalité"><option>Sélectionnez votre nationalité</option><option>Tunisienne</option><option>Autre</option></SelectField>
+                    <Field
+                      label="Nom et prénom"
+                      placeholder="Entrez votre nom et prénom"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                    />
+                    <Field
+                      label="Date de naissance"
+                      type="date"
+                      value={birthDate}
+                      onChange={(e) => setBirthDate(e.target.value)}
+                    />
+                    <Field
+                      label="Adresse e-mail"
+                      type="email"
+                      placeholder="exemple@email.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                    <Field
+                      label="Téléphone"
+                      type="tel"
+                      placeholder="+216 XX XXX XXX"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                    />
+                    <Field
+                      label="Adresse"
+                      placeholder="Entrez votre adresse complète"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                    />
+                    <Field
+                      label="Nationalité"
+                      placeholder="Ex. Tunisienne"
+                      value={nationality}
+                      onChange={(e) => setNationality(e.target.value)}
+                    />
                   </div>
                 </section>
+              )}
 
-                <section className="border-t border-[#e6d8c7] pt-7">
-                  <h3 className="mb-5 font-serif text-xl font-bold">Votre projet en Allemagne</h3>
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                    {projects.map(({ label, icon: Icon }) => (
-                      <button key={label} type="button" onClick={() => setProject(label)} className={`relative flex min-h-24 items-center gap-3 rounded-xl border p-4 text-left font-semibold transition ${project === label ? "border-[#df171d] bg-[#df171d]/5 text-[#df171d]" : "border-[#e6d8c7] bg-[#fffdf8] hover:border-[#d6c4b0]"}`}>
-                        <Icon size={26} /> {label}
-                        {project === label && <CheckCircle2 className="absolute right-2 top-2 fill-[#df171d] text-white" size={19} />}
-                      </button>
-                    ))}
+              {/* ÉTAPE 2 : VOTRE PROJET */}
+              {step === 2 && (
+                <section className="space-y-6">
+                  <div>
+                    <h3 className="mb-4 font-serif text-xl font-bold">
+                      Votre projet en Allemagne
+                    </h3>
+                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                      {projects.map(({ label, icon: Icon }) => (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => setProject(label)}
+                          className={`relative flex min-h-24 items-center gap-3 rounded-xl border p-4 text-left font-semibold transition ${
+                            project === label
+                              ? "border-[#df171d] bg-[#df171d]/5 text-[#df171d]"
+                              : "border-[#e6d8c7] bg-[#fffdf8] hover:border-[#d6c4b0]"
+                          }`}
+                        >
+                          <Icon size={26} /> {label}
+                          {project === label && (
+                            <CheckCircle2
+                              className="absolute right-2 top-2 fill-[#df171d] text-white"
+                              size={19}
+                            />
+                          )}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="mt-5 grid gap-5 md:grid-cols-3">
-                    <SelectField label="Domaine souhaité"><option>Sélectionnez un domaine</option><option>Informatique</option><option>Santé</option><option>Hôtellerie</option><option>Industrie</option></SelectField>
-                    <SelectField label="Niveau d’allemand actuel"><option>Sélectionnez votre niveau</option><option>Débutant</option><option>A1</option><option>A2</option><option>B1</option><option>B2+</option></SelectField>
-                    <Field label="Date de départ souhaitée" type="month" />
+
+                  <div className="grid gap-5 md:grid-cols-3">
+                    <SelectField
+                      label="Domaine souhaité"
+                      value={domain}
+                      onChange={setDomain}
+                    >
+                      <option value="">Sélectionnez un domaine</option>
+                      <option value="Informatique">Informatique</option>
+                      <option value="Santé">Santé</option>
+                      <option value="Hôtellerie">Hôtellerie</option>
+                      <option value="Industrie">Industrie</option>
+                    </SelectField>
+
+                    <SelectField
+                      label="Niveau d’allemand actuel"
+                      value={germanLevel}
+                      onChange={setGermanLevel}
+                    >
+                      <option value="">Sélectionnez votre niveau</option>
+                      <option value="Débutant">Débutant</option>
+                      <option value="A1">A1</option>
+                      <option value="A2">A2</option>
+                      <option value="B1">B1</option>
+                      <option value="B2+">B2+</option>
+                    </SelectField>
+
+                    <Field
+                      label="Date de départ souhaitée"
+                      type="month"
+                      value={departureDate}
+                      onChange={(e) => setDepartureDate(e.target.value)}
+                    />
                   </div>
-                  <label className="mt-5 block space-y-2 text-sm font-semibold"><span>Parlez-nous brièvement de votre projet</span><textarea rows={4} placeholder="Décrivez vos objectifs et votre motivation..." className="w-full resize-none rounded-xl border border-[#e6d8c7] bg-[#fffdf8] px-4 py-3 font-normal outline-none focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10" /></label>
+
+                  <label className="block space-y-2 text-sm font-semibold">
+                    <span>Parlez-nous brièvement de votre projet</span>
+                    <textarea
+                      rows={4}
+                      value={motivation}
+                      onChange={(e) => setMotivation(e.target.value)}
+                      placeholder="Décrivez vos objectifs et votre motivation..."
+                      className="w-full resize-none rounded-xl border border-[#e6d8c7] bg-[#fffdf8] px-4 py-3 font-normal outline-none focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
+                    />
+                  </label>
                 </section>
+              )}
+
+              {/* ÉTAPE 3 : DOCUMENTS */}
+              {step === 3 && (
+                <div>
+                  <h3 className="mb-2 font-serif text-xl font-bold">
+                    Ajoutez vos documents
+                  </h3>
+                  <p className="mb-5 text-sm text-[#686158]">
+                    Vous pouvez déposer vos pièces dès maintenant ou les
+                    compléter plus tard avec votre conseiller.
+                  </p>
+                  <div className="grid gap-4 md:grid-cols-3">
+                    <UploadBox
+                      title="CV"
+                      hint="Déposez votre CV ici"
+                      files={cvFiles}
+                      onFilesChange={setCvFiles}
+                    />
+                    <UploadBox
+                      title="Diplômes"
+                      hint="Ajoutez un ou plusieurs diplômes"
+                      files={diplomaFiles}
+                      onFilesChange={setDiplomaFiles}
+                      multiple
+                    />
+                    <UploadBox
+                      title="Relevés de notes"
+                      hint="Facultatif"
+                      files={transcriptFiles}
+                      onFilesChange={setTranscriptFiles}
+                      multiple
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* ÉTAPE 4 : VÉRIFICATION (LECTURE SEULE) */}
+              {step === 4 && (
+                <div className="space-y-6">
+                  <div className="rounded-2xl border border-[#e6d8c7] bg-[#fbf7f0] p-6">
+                    <div className="flex items-center gap-3">
+                      <CheckCircle2 className="text-[#df171d]" size={32} />
+                      <div>
+                        <h3 className="font-serif text-2xl font-bold">
+                          Vérifiez votre demande
+                        </h3>
+                        <p className="text-sm text-[#686158]">
+                          Relisez vos informations avant l’envoi définitif à
+                          l’équipe TCA.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 grid gap-5 md:grid-cols-2">
+                      <div className="rounded-xl border border-[#e6d8c7] bg-[#fffdf8] p-4">
+                        <h4 className="font-serif text-base font-bold">
+                          Coordonnées du candidat
+                        </h4>
+                        <dl className="mt-3 space-y-2 text-sm">
+                          <SummaryRow label="Nom complet" value={fullName} />
+                          <SummaryRow
+                            label="Date de naissance"
+                            value={birthDate}
+                          />
+                          <SummaryRow label="E-mail" value={email} />
+                          <SummaryRow label="Téléphone" value={phone} />
+                          <SummaryRow label="Adresse" value={address} />
+                          <SummaryRow
+                            label="Nationalité"
+                            value={nationality}
+                          />
+                        </dl>
+                      </div>
+
+                      <div className="rounded-xl border border-[#e6d8c7] bg-[#fffdf8] p-4">
+                        <h4 className="font-serif text-base font-bold">
+                          Projet &amp; Documents
+                        </h4>
+                        <dl className="mt-3 space-y-2 text-sm">
+                          <SummaryRow label="Projet" value={project} />
+                          <SummaryRow label="Domaine" value={domain} />
+                          <SummaryRow
+                            label="Niveau d’allemand"
+                            value={germanLevel}
+                          />
+                          {departureDate && (
+                            <SummaryRow
+                              label="Départ souhaité"
+                              value={departureDate}
+                            />
+                          )}
+                          <SummaryRow
+                            label="CV"
+                            value={
+                              cvFiles.length > 0
+                                ? `${cvFiles.length} fichier(s)`
+                                : "À compléter plus tard"
+                            }
+                          />
+                          <SummaryRow
+                            label="Diplômes"
+                            value={
+                              diplomaFiles.length > 0
+                                ? `${diplomaFiles.length} fichier(s)`
+                                : "À compléter plus tard"
+                            }
+                          />
+                        </dl>
+                      </div>
+                    </div>
+                  </div>
+
+                  <label className="flex items-start gap-3 text-sm text-[#686158]">
+                    <input
+                      required
+                      type="checkbox"
+                      checked={acceptedPrivacy}
+                      onChange={(e) => setAcceptedPrivacy(e.target.checked)}
+                      className="mt-1 accent-[#df171d]"
+                    />
+                    <span>
+                      Je confirme que les informations fournies sont exactes et
+                      j’accepte la{" "}
+                      <Link
+                        href="/politique-de-confidentialite"
+                        className="font-semibold text-[#df171d] underline"
+                      >
+                        politique de confidentialité
+                      </Link>
+                      .
+                    </span>
+                  </label>
+                </div>
+              )}
+
+              {/* BOUTONS DE NAVIGATION */}
+              <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+                {step > 1 ? (
+                  <button
+                    type="button"
+                    onClick={previousStep}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#d6c4b0] px-6 py-3 font-bold transition hover:border-[#df171d] hover:text-[#df171d]"
+                  >
+                    <ArrowLeft size={18} /> Retour
+                  </button>
+                ) : (
+                  <span />
+                )}
+
+                {step < 4 ? (
+                  <button
+                    type="button"
+                    onClick={nextStep}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#df171d] px-7 py-3 font-bold text-white transition hover:bg-[#bd1117]"
+                  >
+                    Continuer <ArrowRight size={18} />
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#df171d] px-7 py-3 font-bold text-white transition hover:bg-[#bd1117]"
+                  >
+                    Envoyer mon dossier <ArrowRight size={18} />
+                  </button>
+                )}
               </div>
-            )}
+            </form>
 
-            {step === 2 && (
-              <div className="space-y-5">
-                <SelectField label="Type de projet"><option>{project}</option>{projects.filter((item) => item.label !== project).map((item) => <option key={item.label}>{item.label}</option>)}</SelectField>
-                <div className="grid gap-5 md:grid-cols-2"><Field label="Établissement ou entreprise visée" placeholder="Nom (facultatif)" /><Field label="Ville souhaitée en Allemagne" placeholder="Berlin, Munich..." /></div>
-                <label className="block space-y-2 text-sm font-semibold"><span>Objectifs et besoins</span><textarea rows={7} className="w-full rounded-xl border border-[#e6d8c7] bg-[#fffdf8] p-4 outline-none focus:border-[#df171d]" placeholder="Expliquez-nous votre projet..." /></label>
+            {/* RÉSUMÉ LATÉRAL */}
+            <aside className="h-fit rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-6 shadow-sm lg:sticky lg:top-24">
+              <h3 className="border-b border-[#e6d8c7] pb-4 font-serif text-xl font-bold">
+                Votre dossier
+              </h3>
+              <div className="mt-5 space-y-5">
+                {[
+                  [
+                    "Coordonnées",
+                    step > 1
+                      ? `${fullName} (${nationality})`
+                      : "À compléter",
+                  ],
+                  ["Projet", project || "À sélectionner"],
+                  [
+                    "CV",
+                    cvFiles.length > 0 ? cvFiles[0].name : "Non ajouté",
+                  ],
+                  [
+                    "Diplômes",
+                    diplomaFiles.length > 0
+                      ? `${diplomaFiles.length} ajouté(s)`
+                      : "Non ajoutés",
+                  ],
+                ].map(([label, status], index) => (
+                  <div key={label} className="flex gap-3">
+                    <span
+                      className={`mt-1 h-4 w-4 shrink-0 rounded-full border ${
+                        step > index + 1
+                          ? "border-[#df171d] bg-[#df171d]"
+                          : index === step - 1
+                          ? "border-[#e7aa18]"
+                          : "border-[#cfc7bc]"
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <p className="font-semibold">{label}</p>
+                      <p className="truncate text-sm text-[#686158]">
+                        {status}
+                      </p>
+                    </div>
+                  </div>
+                ))}
               </div>
-            )}
-
-            {step === 3 && (
-              <div>
-                <h3 className="mb-5 font-serif text-xl font-bold">Ajoutez vos documents</h3>
-                <div className="grid gap-4 md:grid-cols-3"><UploadBox title="CV" hint="Déposez votre CV ici" /><UploadBox title="Diplômes" hint="Ajoutez un ou plusieurs diplômes" multiple /><UploadBox title="Relevés de notes" hint="Facultatif" multiple /></div>
+              <div className="mt-8 rounded-xl border border-[#ead9c4] bg-[#fbf2e5] p-4 text-sm text-[#686158]">
+                <LockKeyhole className="mb-2 text-[#df171d]" size={20} />
+                Vos documents sont utilisés uniquement pour l’étude de votre
+                demande.
               </div>
-            )}
-
-            {step === 4 && (
-              <div className="rounded-2xl border border-[#e6d8c7] bg-[#fbf7f0] p-6">
-                <CheckCircle2 className="text-[#df171d]" size={42} />
-                <h3 className="mt-4 font-serif text-2xl font-bold">Vérifiez votre demande</h3>
-                <p className="mt-2 text-[#686158]">Relisez vos coordonnées, votre projet et la liste des documents avant l’envoi à l’équipe TCA.</p>
-                <div className="mt-5 grid gap-3 sm:grid-cols-3">{["Coordonnées complètes", `Projet : ${project}`, "Documents ajoutés"].map((item) => <div key={item} className="rounded-xl border border-[#e6d8c7] bg-[#fffdf8] p-4 text-sm font-semibold"><Check className="mb-2 text-[#df171d]" size={18} />{item}</div>)}</div>
-              </div>
-            )}
-
-            <label className="mt-7 flex items-start gap-3 text-sm text-[#686158]"><input required type="checkbox" className="mt-1 accent-[#df171d]" /><span>Je confirme que les informations fournies sont exactes et j’accepte la <Link href="/politique-de-confidentialite" className="font-semibold text-[#df171d] underline">politique de confidentialité</Link>.</span></label>
-
-            <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-              {step > 1 ? <button type="button" onClick={previousStep} className="rounded-xl border border-[#d6c4b0] px-6 py-3 font-bold">Retour</button> : <span />}
-              {step < 4 ? <button type="button" onClick={nextStep} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#df171d] px-7 py-3 font-bold text-white hover:bg-[#bd1117]">Continuer <ArrowRight size={18} /></button> : <button type="submit" className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#df171d] px-7 py-3 font-bold text-white hover:bg-[#bd1117]">Envoyer mon dossier <ArrowRight size={18} /></button>}
-            </div>
-          </form>
-
-          <aside className="h-fit rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-6 shadow-sm lg:sticky lg:top-24">
-            <h3 className="border-b border-[#e6d8c7] pb-4 font-serif text-xl font-bold">Votre dossier</h3>
-            <div className="mt-5 space-y-5">
-              {[
-                ["Coordonnées", step > 1 ? "Complétées" : "À compléter"],
-                ["Projet", project || "À sélectionner"],
-                ["CV", step > 3 ? "Ajouté" : "Non ajouté"],
-                ["Diplômes", step > 3 ? "Ajoutés" : "Non ajoutés"],
-              ].map(([label, status], index) => (
-                <div key={label} className="flex gap-3"><span className={`mt-1 h-4 w-4 rounded-full border ${step > index + 1 ? "border-[#df171d] bg-[#df171d]" : index === step - 1 ? "border-[#e7aa18]" : "border-[#cfc7bc]"}`} /><div><p className="font-semibold">{label}</p><p className="text-sm text-[#686158]">{status}</p></div></div>
-              ))}
-            </div>
-            <div className="mt-8 rounded-xl border border-[#ead9c4] bg-[#fbf2e5] p-4 text-sm text-[#686158]"><LockKeyhole className="mb-2 text-[#df171d]" size={20} />Vos documents sont utilisés uniquement pour l’étude de votre demande.</div>
-          </aside>
-        </div>
+            </aside>
+          </div>
+        )}
       </section>
 
+      {/* COMMENT ÇA FONCTIONNE */}
       <section className="bg-[#fbf7f0] py-20">
         <div className="mx-auto max-w-7xl px-5">
-          <div className="text-center"><p className="font-semibold text-[#df171d]">Un parcours clair</p><h2 className="mt-2 font-serif text-4xl font-bold">Comment ça fonctionne ?</h2></div>
+          <div className="text-center">
+            <p className="font-semibold text-[#df171d]">Un parcours clair</p>
+            <h2 className="mt-2 font-serif text-4xl font-bold">
+              Comment ça fonctionne ?
+            </h2>
+          </div>
           <div className="mt-12 grid gap-8 md:grid-cols-4">
             {[
-              [Upload, "1. Envoyez votre demande", "Remplissez le formulaire et déposez vos documents."],
-              [Search, "2. Analyse du dossier", "Notre équipe examine votre dossier avec attention."],
-              [MessageCircle, "3. Échange avec un conseiller", "Nous vous contactons pour compléter si nécessaire."],
-              [CheckCircle2, "4. Préparation et suivi", "Nous vous accompagnons jusqu’à votre départ."],
+              [
+                Upload,
+                "1. Envoyez votre demande",
+                "Remplissez le formulaire et déposez vos documents.",
+              ],
+              [
+                Search,
+                "2. Analyse du dossier",
+                "Notre équipe examine votre dossier avec attention.",
+              ],
+              [
+                MessageCircle,
+                "3. Échange avec un conseiller",
+                "Nous vous contactons pour compléter si nécessaire.",
+              ],
+              [
+                CheckCircle2,
+                "4. Préparation et suivi",
+                "Nous vous accompagnons jusqu’à votre départ.",
+              ],
             ].map(([Icon, title, text], index) => {
               const StepIcon = Icon as React.ElementType;
-              return <div key={title as string} className="text-center"><span className={`mx-auto grid h-16 w-16 place-items-center rounded-full text-white ${index === 1 ? "bg-[#e7aa18]" : index === 3 ? "bg-[#251f1b]" : "bg-[#df171d]"}`}><StepIcon size={27} /></span><h3 className="mt-5 font-serif text-lg font-bold">{title as string}</h3><p className="mt-2 text-sm leading-6 text-[#686158]">{text as string}</p></div>;
+              return (
+                <div key={title as string} className="text-center">
+                  <span
+                    className={`mx-auto grid h-16 w-16 place-items-center rounded-full text-white ${
+                      index === 1
+                        ? "bg-[#e7aa18]"
+                        : index === 3
+                        ? "bg-[#251f1b]"
+                        : "bg-[#df171d]"
+                    }`}
+                  >
+                    <StepIcon size={27} />
+                  </span>
+                  <h3 className="mt-5 font-serif text-lg font-bold">
+                    {title as string}
+                  </h3>
+                  <p className="mt-2 text-sm leading-6 text-[#686158]">
+                    {text as string}
+                  </p>
+                </div>
+              );
             })}
           </div>
         </div>
       </section>
 
+      {/* FAQ */}
       <section className="py-20">
         <div className="mx-auto max-w-6xl px-5">
-          <h2 className="text-center font-serif text-4xl font-bold">Questions fréquentes</h2>
-          <div className="mt-8 space-y-3">{faqs.map(([question, answer]) => <details key={question} className="group rounded-xl border border-[#e6d8c7] bg-[#fffdf8] p-5"><summary className="flex cursor-pointer list-none items-center justify-between font-semibold">{question}<ChevronDown className="transition group-open:rotate-180" size={20} /></summary><p className="mt-4 max-w-3xl leading-7 text-[#686158]">{answer}</p></details>)}</div>
+          <h2 className="text-center font-serif text-4xl font-bold">
+            Questions fréquentes
+          </h2>
+          <div className="mt-8 space-y-3">
+            {faqs.map(([question, answer]) => (
+              <details
+                key={question}
+                className="group rounded-xl border border-[#e6d8c7] bg-[#fffdf8] p-5"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between font-semibold">
+                  {question}
+                  <ChevronDown
+                    className="transition group-open:rotate-180"
+                    size={20}
+                  />
+                </summary>
+                <p className="mt-4 max-w-3xl leading-7 text-[#686158]">
+                  {answer}
+                </p>
+              </details>
+            ))}
+          </div>
         </div>
       </section>
 
-      <section className="bg-[#df171d] py-7 text-white"><div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 text-center md:flex-row md:text-left"><h2 className="font-serif text-2xl font-bold">Prêt à préparer votre projet en Allemagne ?</h2><Link href="#formulaire" className="inline-flex items-center gap-2 rounded-xl border border-white px-5 py-3 font-bold">Déposer mon dossier <ArrowRight size={18} /></Link></div></section>
+      {/* CTA */}
+      <section className="bg-[#df171d] py-7 text-white">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 text-center md:flex-row md:text-left">
+          <h2 className="font-serif text-2xl font-bold">
+            Prêt à préparer votre projet en Allemagne ?
+          </h2>
+          <Link
+            href="#formulaire"
+            className="inline-flex items-center gap-2 rounded-xl border border-white px-5 py-3 font-bold"
+          >
+            Déposer mon dossier <ArrowRight size={18} />
+          </Link>
+        </div>
+      </section>
+
       <Footer />
     </main>
+  );
+}
+
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="text-[#686158]">{label} :</dt>
+      <dd className="text-right font-semibold text-[#211f1c]">{value}</dd>
+    </div>
   );
 }

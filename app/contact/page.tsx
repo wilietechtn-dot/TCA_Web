@@ -7,6 +7,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock3,
+  Loader2,
   Mail,
   MapPin,
   MessageCircle,
@@ -44,14 +45,60 @@ const contactCards = [
   },
 ];
 
+const subjectLabels: Record<string, string> = {
+  cours: "Cours d’allemand",
+  inscription: "Inscription",
+  ausbildung: "Ausbildung",
+  etudes: "Études en Allemagne",
+  dossier: "Préparation de dossier",
+  autre: "Autre demande",
+};
+
 export default function ContactPage() {
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setIsSubmitted(true);
+    setIsSubmitting(true);
+    setIsSubmitted(false);
+    setErrorMsg("");
 
-    event.currentTarget.reset();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const rawSubject = String(formData.get("subject") ?? "").trim();
+
+    try {
+      const response = await fetch("/api/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sender: String(formData.get("fullName") ?? "").trim(),
+          email: String(formData.get("email") ?? "").trim(),
+          phone: String(formData.get("phone") ?? "").trim(),
+          subject: subjectLabels[rawSubject] ?? rawSubject,
+          content: String(formData.get("message") ?? "").trim(),
+          source: "Contact",
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Impossible d'envoyer le message.");
+      }
+
+      setIsSubmitted(true);
+      form.reset();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Une erreur est survenue lors de l'envoi."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -60,10 +107,8 @@ export default function ContactPage() {
 
       <main className="overflow-hidden bg-[#f6f1e9] text-[#211f1c]">
         {/* HERO */}
-
         <section className="relative overflow-hidden bg-[#fbf7f0]">
           <div className="pointer-events-none absolute -left-40 top-16 h-80 w-[650px] rounded-full border border-red-200" />
-
           <div className="pointer-events-none absolute -left-32 top-32 h-80 w-[720px] rounded-full border border-yellow-300" />
 
           <div className="relative mx-auto grid min-h-[580px] max-w-7xl items-center gap-12 px-5 py-14 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
@@ -147,7 +192,6 @@ export default function ContactPage() {
         </section>
 
         {/* CARTES DE CONTACT */}
-
         <section className="mx-auto -mt-5 max-w-7xl px-5 lg:px-8">
           <div className="grid overflow-hidden rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] shadow-[0_20px_55px_rgba(71,53,35,0.13)] md:grid-cols-2 lg:grid-cols-4">
             {contactCards.map((item) => {
@@ -177,7 +221,6 @@ export default function ContactPage() {
         </section>
 
         {/* FORMULAIRE */}
-
         <section
           id="formulaire"
           className="mx-auto max-w-7xl px-5 py-24 lg:px-8"
@@ -210,12 +253,22 @@ export default function ContactPage() {
                   <CheckCircle2 className="mt-0.5 shrink-0" size={21} />
 
                   <div>
-                    <p className="font-semibold">Message enregistré</p>
+                    <p className="font-semibold">Message envoyé</p>
 
                     <p className="mt-1 text-sm">
-                      Merci. Votre demande a bien été remplie.
+                      Merci. Votre demande a bien été enregistrée et notre
+                      équipe vous répondra rapidement.
                     </p>
                   </div>
+                </div>
+              )}
+
+              {errorMsg && (
+                <div
+                  role="alert"
+                  className="mt-7 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-[#bd1117]"
+                >
+                  {errorMsg}
                 </div>
               )}
 
@@ -345,17 +398,26 @@ export default function ContactPage() {
                 <div className="md:col-span-2">
                   <button
                     type="submit"
-                    className="flex items-center justify-center gap-2 rounded-lg bg-[#df171d] px-7 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
+                    disabled={isSubmitting}
+                    className="flex items-center justify-center gap-2 rounded-lg bg-[#df171d] px-7 py-4 font-semibold text-white transition hover:bg-[#bd1117] disabled:opacity-60"
                   >
-                    Envoyer mon message
-                    <Send size={18} />
+                    {isSubmitting ? (
+                      <>
+                        Envoi en cours...
+                        <Loader2 size={18} className="animate-spin" />
+                      </>
+                    ) : (
+                      <>
+                        Envoyer mon message
+                        <Send size={18} />
+                      </>
+                    )}
                   </button>
                 </div>
               </form>
             </div>
 
             {/* INFORMATIONS */}
-
             <aside className="border-l border-[#e6d8c7] bg-[#efe4d5] p-7 md:p-12">
               <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
                 CONTACT DIRECT
@@ -462,7 +524,6 @@ export default function ContactPage() {
         </section>
 
         {/* LOCALISATION */}
-
         <section id="localisation" className="border-t border-[#e6d8c7] bg-[#efe4d5]">
           <div className="mx-auto max-w-7xl px-5 py-24 lg:px-8">
             <div className="mb-12 text-center">

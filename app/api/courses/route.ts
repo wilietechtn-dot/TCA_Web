@@ -1,3 +1,4 @@
+// app/api/courses/route.ts
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -44,6 +45,7 @@ export async function POST(request: Request) {
         teacher: body.teacher || "Mme. Ben Salem",
         family,
         formats: body.formats ?? ["Présentiel", "En ligne", "Hybride"],
+        image: body.image ?? null,
         status: body.status ?? "Actif",
         description: body.description ?? "",
       })

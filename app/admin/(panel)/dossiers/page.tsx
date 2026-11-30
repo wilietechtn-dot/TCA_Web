@@ -15,6 +15,7 @@ import {
   FilePlus2,
   FileText,
   FolderOpen,
+  Globe,
   Mail,
   MessageCircle,
   MoreVertical,
@@ -43,6 +44,7 @@ type Dossier = {
   id: number;
   name: string;
   initials: string;
+  nationality: string;
   project: Project;
   progress: number;
   documentsCount: number;
@@ -69,6 +71,7 @@ const initialDossiers: Dossier[] = [
     id: 1,
     name: "Rania Boughanmi",
     initials: "RB",
+    nationality: "Tunisienne",
     project: "Ausbildung",
     progress: 70,
     documentsCount: 5,
@@ -83,6 +86,7 @@ const initialDossiers: Dossier[] = [
     id: 2,
     name: "Omar Jelassi",
     initials: "OJ",
+    nationality: "Tunisienne",
     project: "Études",
     progress: 40,
     documentsCount: 3,
@@ -100,6 +104,7 @@ const initialDossiers: Dossier[] = [
     id: 3,
     name: "Lina Khemiri",
     initials: "LK",
+    nationality: "Tunisienne",
     project: "Visa étudiant",
     progress: 90,
     documentsCount: 7,
@@ -114,6 +119,7 @@ const initialDossiers: Dossier[] = [
     id: 4,
     name: "Ahmed Ben Salem",
     initials: "AB",
+    nationality: "Tunisienne",
     project: "Ausbildung",
     progress: 100,
     documentsCount: 7,
@@ -128,6 +134,7 @@ const initialDossiers: Dossier[] = [
     id: 5,
     name: "Sabrine Mansour",
     initials: "SM",
+    nationality: "Tunisienne",
     project: "Études",
     progress: 55,
     documentsCount: 4,
@@ -170,6 +177,7 @@ export default function AdminDossiersPage() {
       const matchesSearch =
         !query ||
         item.name.toLowerCase().includes(query) ||
+        item.nationality.toLowerCase().includes(query) ||
         item.email.toLowerCase().includes(query) ||
         item.phone.includes(query);
       const matchesTab = activeTab === "Tous" || item.status === activeTab;
@@ -267,6 +275,7 @@ export default function AdminDossiersPage() {
   function handleExportCsv() {
     const headers = [
       "Candidat",
+      "Nationalité",
       "Projet",
       "Progression",
       "Documents",
@@ -277,6 +286,7 @@ export default function AdminDossiersPage() {
     const rows = filteredDossiers.map((d) =>
       [
         `"${d.name}"`,
+        `"${d.nationality}"`,
         `"${d.project}"`,
         `"${d.progress}%"`,
         `"${d.documentsCount}/7"`,
@@ -803,22 +813,6 @@ function StatusBadge({ status }: { status: DossierStatus }) {
   );
 }
 
-function DocumentBadge({ status }: { status: DocumentStatus }) {
-  const styles: Record<DocumentStatus, string> = {
-    Reçu: "bg-[#e4f4e8] text-[#24723d]",
-    Manquant: "bg-[#fde1df] text-[#bd1117]",
-    "En vérification": "bg-[#fff1c9] text-[#946b00]",
-    "À préparer": "bg-[#ebe7e2] text-[#686158]",
-  };
-  return (
-    <span
-      className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold ${styles[status]}`}
-    >
-      {status}
-    </span>
-  );
-}
-
 function getRowColor(status: DossierStatus, index: number) {
   if (status === "Prêt à envoyer" || status === "Envoyé") {
     return index % 2 === 0
@@ -927,6 +921,10 @@ function DetailsPanel({
       </div>
 
       <div className="space-y-3 border-b border-[#eadbc9] py-4 text-sm">
+        <div className="flex items-center gap-3">
+          <Globe size={18} className="shrink-0" />
+          <span>Nationalité : {dossier.nationality}</span>
+        </div>
         <div className="flex items-center gap-3">
           <Phone size={18} className="shrink-0" />
           <span>{dossier.phone}</span>
@@ -1174,6 +1172,7 @@ function NewDossierModal({
   nextId: number;
 }) {
   const [name, setName] = useState("");
+  const [nationality, setNationality] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [project, setProject] = useState<Project>("Ausbildung");
@@ -1190,6 +1189,7 @@ function NewDossierModal({
       id: nextId,
       name,
       initials,
+      nationality: nationality.trim() || "Non précisée",
       email,
       phone,
       project,
@@ -1218,9 +1218,15 @@ function NewDossierModal({
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <Input label="Nom complet" value={name} onChange={setName} />
+          <Input
+            label="Nationalité"
+            value={nationality}
+            onChange={setNationality}
+            placeholder="Ex. Tunisienne"
+          />
           <Input label="E-mail" value={email} onChange={setEmail} />
           <Input label="Téléphone" value={phone} onChange={setPhone} />
-          <label className="text-sm font-bold">
+          <label className="text-sm font-bold sm:col-span-2">
             Projet
             <select
               value={project}
@@ -1260,17 +1266,21 @@ function Input({
   label,
   value,
   onChange,
+  placeholder,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  placeholder?: string;
 }) {
   return (
     <label className="text-sm font-bold">
       {label}
       <input
+        type="text"
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
         className="mt-2 h-11 w-full rounded-xl border border-[#e4d1bb] bg-white px-3 font-normal outline-none focus:border-[#e9151d]"
       />
     </label>

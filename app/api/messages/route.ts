@@ -24,6 +24,17 @@ export async function POST(request: Request) {
     const body = await request.json();
     const supabase = createAdminClient();
 
+    const now = new Date();
+    const dateLong = now.toLocaleDateString("fr-FR", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+    const timeLabel = now.toLocaleTimeString("fr-FR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
     const { data, error } = await supabase
       .from("messages")
       .insert({
@@ -33,8 +44,8 @@ export async function POST(request: Request) {
         subject: body.subject,
         content: body.content,
         source: body.source ?? "Contact",
-        date_label: "Aujourd’hui",
-        date_long: new Date().toLocaleDateString("fr-FR"),
+        date_label: `Aujourd’hui · ${timeLabel}`,
+        date_long: `${dateLong} — ${timeLabel}`,
         unread: true,
       })
       .select()
