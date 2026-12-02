@@ -608,7 +608,7 @@ export default function RegistrationPage() {
                       <span>
                         J’accepte la{" "}
                         <Link
-                          href="/privacy"
+                          href="/politique-de-confidentialite"
                           className="text-[#df171d] underline"
                         >
                           politique de confidentialité

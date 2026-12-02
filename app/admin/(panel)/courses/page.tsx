@@ -16,14 +16,12 @@ import {
   Edit3,
   Eye,
   Filter,
-  GraduationCap,
   ImagePlus,
   Laptop,
   Loader2,
   MoreVertical,
   Plus,
   Search,
-  Ticket,
   Trash2,
   Upload,
   UserPlus,
@@ -582,17 +580,6 @@ export default function AdminCoursesPage() {
 
           <button
             type="button"
-            className="flex h-12 items-center gap-3 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5eadc] text-sm font-bold">
-              AT
-            </span>
-            <span className="hidden text-sm font-bold sm:block">Admin TCA</span>
-            <ChevronDown size={16} />
-          </button>
-
-          <button
-            type="button"
             onClick={startCreate}
             className="flex h-12 items-center gap-2 rounded-xl bg-[#df171d] px-5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(223,23,29,.2)] hover:bg-[#bd1117]"
           >
@@ -875,35 +862,6 @@ export default function AdminCoursesPage() {
             </div>
           </div>
         </article>
-      </section>
-
-      <section className="mt-4 flex flex-col gap-3 rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_10px_30px_rgba(77,55,36,.06)] xl:flex-row xl:items-center">
-        <div className="flex min-w-0 flex-1 items-center gap-4">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#f7d8da] text-[#e9151d]">
-            <GraduationCap size={28} />
-          </span>
-          <div>
-            <h2 className="text-xl font-extrabold">
-              Cours individuels &amp; préparation aux examens
-            </h2>
-            <p className="mt-1 text-sm text-[#685b51]">
-              Des séances personnalisées pour une progression rapide et un
-              accompagnement sur mesure.
-            </p>
-          </div>
-        </div>
-        <Offer icon={Coins} title="50 DT / heure" note="Cours individuel" />
-        <Offer
-          icon={Ticket}
-          title="Pack 5 heures"
-          note="200 DT — soit 40 DT / heure"
-        />
-        <button
-          type="button"
-          className="rounded-xl bg-[#df171d] px-6 py-3.5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(223,23,29,.2)] hover:bg-[#bd1117]"
-        >
-          Gérer l’offre
-        </button>
       </section>
 
       {selectedCourse && (
@@ -1317,26 +1275,6 @@ function Detail({
       <div>
         <p className="text-xs text-[#686158]">{label}</p>
         <p className="mt-1 text-sm font-medium">{value}</p>
-      </div>
-    </div>
-  );
-}
-
-function Offer({
-  icon: Icon,
-  title,
-  note,
-}: {
-  icon: typeof Coins;
-  title: string;
-  note: string;
-}) {
-  return (
-    <div className="flex min-w-[190px] items-center gap-3 border-[#eadbc9] xl:border-l xl:pl-6">
-      <Icon size={27} className="text-[#e9151d]" />
-      <div>
-        <p className="font-extrabold">{title}</p>
-        <p className="text-xs text-[#685b51]">{note}</p>
       </div>
     </div>
   );

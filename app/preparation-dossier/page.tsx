@@ -14,9 +14,9 @@ import {
   FileCheck2,
   FileText,
   GraduationCap,
+  IdCard,
   LockKeyhole,
   MessageCircle,
-  MoreHorizontal,
   Search,
   ShieldCheck,
   Upload,
@@ -25,13 +25,13 @@ import {
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 
-const steps = ["Coordonnées", "Votre projet", "Documents", "Vérification"];
+const steps = ["Coordonnées", "Votre projet", "Passeport", "Vérification"];
 
 const projects = [
   { label: "Ausbildung", icon: GraduationCap },
   { label: "Études universitaires", icon: Building2 },
   { label: "Recherche d’emploi", icon: BriefcaseBusiness },
-  { label: "Autre projet", icon: MoreHorizontal },
+  { label: "Chancenkarte", icon: IdCard },
 ];
 
 const faqs = [
@@ -44,14 +44,16 @@ const faqs = [
     "Oui. Votre demande peut être enregistrée et complétée après le premier échange avec notre équipe.",
   ],
   [
-    "Comment mes documents seront-ils utilisés ?",
-    "Ils sont uniquement utilisés pour analyser et préparer votre projet. Ils restent confidentiels.",
+    "Comment mon passeport sera-t-il utilisé ?",
+    "Il est uniquement utilisé pour analyser et préparer votre projet. Il reste confidentiel.",
   ],
   [
     "Quand serai-je contacté après l’envoi ?",
     "Un conseiller TCA vous contactera généralement dans un délai de 24 à 48 heures ouvrables.",
   ],
 ];
+
+const MAX_PASSPORT_BYTES = 10 * 1024 * 1024; // 10 Mo
 
 function Field({
   label,
@@ -98,12 +100,14 @@ function UploadBox({
   hint,
   files,
   onFilesChange,
+  required = false,
   multiple = false,
 }: {
   title: string;
   hint: string;
   files: File[];
   onFilesChange: (files: File[]) => void;
+  required?: boolean;
   multiple?: boolean;
 }) {
   return (
@@ -111,8 +115,9 @@ function UploadBox({
       <input
         type="file"
         multiple={multiple}
+        required={required && files.length === 0}
         className="hidden"
-        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+        accept=".pdf,.jpg,.jpeg,.png"
         onChange={(e) => {
           const selected = Array.from(e.target.files ?? []);
           onFilesChange(selected);
@@ -120,7 +125,9 @@ function UploadBox({
       />
       <div>
         <FileText className="mb-4 text-[#df171d]" size={30} />
-        <h4 className="font-serif text-lg font-bold">{title}</h4>
+        <h4 className="font-serif text-lg font-bold">
+          {title} {required && <span className="text-[#df171d]">*</span>}
+        </h4>
         <p className="mt-2 text-sm text-[#686158]">{hint}</p>
         <p className="mt-1 text-xs text-[#8f867d]">
           PDF, JPG ou PNG • 10 Mo maximum
@@ -148,6 +155,8 @@ function UploadBox({
 export default function PreparationDossierPage() {
   const [step, setStep] = useState(1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [checkingEmail, setCheckingEmail] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   // Étape 1 : Coordonnées
@@ -165,10 +174,8 @@ export default function PreparationDossierPage() {
   const [departureDate, setDepartureDate] = useState("");
   const [motivation, setMotivation] = useState("");
 
-  // Étape 3 : Documents
-  const [cvFiles, setCvFiles] = useState<File[]>([]);
-  const [diplomaFiles, setDiplomaFiles] = useState<File[]>([]);
-  const [transcriptFiles, setTranscriptFiles] = useState<File[]>([]);
+  // Étape 3 : Passeport obligatoire
+  const [passportFiles, setPassportFiles] = useState<File[]>([]);
 
   // Étape 4 : Validation
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
@@ -178,20 +185,65 @@ export default function PreparationDossierPage() {
     if (el) el.scrollIntoView({ behavior: "smooth" });
   }
 
-  function nextStep() {
+  function handlePassportChange(selected: File[]) {
+    setErrorMsg(null);
+    const file = selected[0];
+    if (file && file.size > MAX_PASSPORT_BYTES) {
+      setErrorMsg("Le passeport ne doit pas dépasser 10 Mo.");
+      setPassportFiles([]);
+      return;
+    }
+    setPassportFiles(selected);
+  }
+
+  async function isEmailAlreadyUsed(normalizedEmail: string): Promise<boolean> {
+    const checkRes = await fetch("/api/dossiers", { cache: "no-store" }).catch(
+      () => null
+    );
+    if (!checkRes || !checkRes.ok) return false;
+
+    const existingData = await checkRes.json().catch(() => ({}));
+    const list: Array<Record<string, unknown>> = Array.isArray(
+      existingData.dossiers
+    )
+      ? existingData.dossiers
+      : [];
+
+    return list.some(
+      (item) =>
+        String(item.email ?? "").trim().toLowerCase() === normalizedEmail
+    );
+  }
+
+  async function nextStep() {
     setErrorMsg(null);
 
     if (step === 1) {
+      const normalizedEmail = email.trim().toLowerCase();
+
       if (
         !fullName.trim() ||
         !birthDate ||
-        !email.trim() ||
+        !normalizedEmail ||
         !phone.trim() ||
         !address.trim() ||
         !nationality.trim()
       ) {
         setErrorMsg("Veuillez remplir toutes vos coordonnées.");
         return;
+      }
+
+      setCheckingEmail(true);
+      try {
+        const duplicate = await isEmailAlreadyUsed(normalizedEmail);
+        if (duplicate) {
+          setErrorMsg(
+            "Cette adresse e-mail a déjà été utilisée pour un dossier. Un seul dossier par adresse e-mail est autorisé."
+          );
+          return;
+        }
+      } finally {
+        setCheckingEmail(false);
       }
     }
 
@@ -200,6 +252,13 @@ export default function PreparationDossierPage() {
         setErrorMsg(
           "Veuillez sélectionner votre domaine souhaité et votre niveau d’allemand."
         );
+        return;
+      }
+    }
+
+    if (step === 3) {
+      if (passportFiles.length === 0) {
+        setErrorMsg("Veuillez importer votre passeport obligatoire.");
         return;
       }
     }
@@ -214,17 +273,79 @@ export default function PreparationDossierPage() {
     scrollToForm();
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMsg(null);
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (passportFiles.length === 0) {
+      setErrorMsg("Veuillez importer votre passeport obligatoire.");
+      return;
+    }
 
     if (!acceptedPrivacy) {
       setErrorMsg("Veuillez accepter la politique de confidentialité.");
       return;
     }
 
-    setSubmitted(true);
-    scrollToForm();
+    setSubmitting(true);
+
+    try {
+      const duplicate = await isEmailAlreadyUsed(normalizedEmail);
+      if (duplicate) {
+        setErrorMsg(
+          "Cette adresse e-mail a déjà été utilisée pour un dossier. Un seul dossier par adresse e-mail est autorisé."
+        );
+        setSubmitting(false);
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("fullName", fullName.trim());
+      formData.append("birthDate", birthDate);
+      formData.append("email", normalizedEmail);
+      formData.append("phone", phone.trim());
+      formData.append("address", address.trim());
+      formData.append("nationality", nationality.trim());
+      formData.append("project", project);
+      formData.append("domain", domain);
+      formData.append("germanLevel", germanLevel);
+      if (departureDate) formData.append("departureDate", departureDate);
+      if (motivation.trim()) formData.append("motivation", motivation.trim());
+      formData.append("passport", passportFiles[0]);
+
+      const response = await fetch("/api/dossiers", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (response.status === 409) {
+        setErrorMsg(
+          data?.error ??
+            "Cette adresse e-mail a déjà été utilisée pour un dossier."
+        );
+        setSubmitting(false);
+        return;
+      }
+
+      if (!response.ok) {
+        setErrorMsg(
+          data?.error ?? "Une erreur est survenue lors de l’envoi du dossier."
+        );
+        setSubmitting(false);
+        return;
+      }
+
+      setSubmitted(true);
+      scrollToForm();
+    } catch {
+      setErrorMsg("Erreur réseau. Veuillez réessayer dans quelques instants.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -244,7 +365,7 @@ export default function PreparationDossierPage() {
                 pour l’Allemagne
               </h1>
               <p className="mt-6 max-w-lg text-lg leading-8 text-[#686158]">
-                Déposez vos informations et vos documents. Notre équipe vous
+                Déposez vos informations et votre passeport. Notre équipe vous
                 accompagne dans la préparation et la vérification de votre
                 dossier.
               </p>
@@ -285,8 +406,8 @@ export default function PreparationDossierPage() {
                 },
                 {
                   icon: ShieldCheck,
-                  title: "Documents sécurisés",
-                  text: "Vos fichiers sont traités en toute confidentialité.",
+                  title: "Passeport sécurisé",
+                  text: "Votre document est traité en toute confidentialité.",
                 },
               ].map(({ icon: Icon, title, text }) => (
                 <div
@@ -423,7 +544,7 @@ export default function PreparationDossierPage() {
                       onChange={(e) => setBirthDate(e.target.value)}
                     />
                     <Field
-                      label="Adresse e-mail"
+                      label="Adresse e-mail (unique)"
                       type="email"
                       placeholder="exemple@email.com"
                       value={email}
@@ -530,36 +651,24 @@ export default function PreparationDossierPage() {
                 </section>
               )}
 
-              {/* ÉTAPE 3 : DOCUMENTS */}
+              {/* ÉTAPE 3 : PASSEPORT OBLIGATOIRE */}
               {step === 3 && (
                 <div>
                   <h3 className="mb-2 font-serif text-xl font-bold">
-                    Ajoutez vos documents
+                    Ajoutez votre passeport{" "}
+                    <span className="text-[#df171d]">*</span>
                   </h3>
                   <p className="mb-5 text-sm text-[#686158]">
-                    Vous pouvez déposer vos pièces dès maintenant ou les
-                    compléter plus tard avec votre conseiller.
+                    La copie de votre passeport est obligatoire pour constituer et
+                    vérifier votre dossier.
                   </p>
-                  <div className="grid gap-4 md:grid-cols-3">
+                  <div className="max-w-md">
                     <UploadBox
-                      title="CV"
-                      hint="Déposez votre CV ici"
-                      files={cvFiles}
-                      onFilesChange={setCvFiles}
-                    />
-                    <UploadBox
-                      title="Diplômes"
-                      hint="Ajoutez un ou plusieurs diplômes"
-                      files={diplomaFiles}
-                      onFilesChange={setDiplomaFiles}
-                      multiple
-                    />
-                    <UploadBox
-                      title="Relevés de notes"
-                      hint="Facultatif"
-                      files={transcriptFiles}
-                      onFilesChange={setTranscriptFiles}
-                      multiple
+                      title="Passeport"
+                      hint="Déposez la copie obligatoire de votre passeport ici"
+                      files={passportFiles}
+                      onFilesChange={handlePassportChange}
+                      required
                     />
                   </div>
                 </div>
@@ -605,7 +714,7 @@ export default function PreparationDossierPage() {
 
                       <div className="rounded-xl border border-[#e6d8c7] bg-[#fffdf8] p-4">
                         <h4 className="font-serif text-base font-bold">
-                          Projet &amp; Documents
+                          Projet &amp; Passeport
                         </h4>
                         <dl className="mt-3 space-y-2 text-sm">
                           <SummaryRow label="Projet" value={project} />
@@ -621,20 +730,8 @@ export default function PreparationDossierPage() {
                             />
                           )}
                           <SummaryRow
-                            label="CV"
-                            value={
-                              cvFiles.length > 0
-                                ? `${cvFiles.length} fichier(s)`
-                                : "À compléter plus tard"
-                            }
-                          />
-                          <SummaryRow
-                            label="Diplômes"
-                            value={
-                              diplomaFiles.length > 0
-                                ? `${diplomaFiles.length} fichier(s)`
-                                : "À compléter plus tard"
-                            }
+                            label="Passeport"
+                            value={passportFiles[0]?.name ?? "Non ajouté"}
                           />
                         </dl>
                       </div>
@@ -669,8 +766,9 @@ export default function PreparationDossierPage() {
                 {step > 1 ? (
                   <button
                     type="button"
+                    disabled={submitting || checkingEmail}
                     onClick={previousStep}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#d6c4b0] px-6 py-3 font-bold transition hover:border-[#df171d] hover:text-[#df171d]"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#d6c4b0] px-6 py-3 font-bold transition hover:border-[#df171d] hover:text-[#df171d] disabled:opacity-50"
                   >
                     <ArrowLeft size={18} /> Retour
                   </button>
@@ -681,17 +779,31 @@ export default function PreparationDossierPage() {
                 {step < 4 ? (
                   <button
                     type="button"
+                    disabled={checkingEmail}
                     onClick={nextStep}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#df171d] px-7 py-3 font-bold text-white transition hover:bg-[#bd1117]"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#df171d] px-7 py-3 font-bold text-white transition hover:bg-[#bd1117] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Continuer <ArrowRight size={18} />
+                    {checkingEmail ? (
+                      "Vérification..."
+                    ) : (
+                      <>
+                        Continuer <ArrowRight size={18} />
+                      </>
+                    )}
                   </button>
                 ) : (
                   <button
                     type="submit"
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#df171d] px-7 py-3 font-bold text-white transition hover:bg-[#bd1117]"
+                    disabled={submitting}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#df171d] px-7 py-3 font-bold text-white transition hover:bg-[#bd1117] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Envoyer mon dossier <ArrowRight size={18} />
+                    {submitting ? (
+                      "Envoi en cours..."
+                    ) : (
+                      <>
+                        Envoyer mon dossier <ArrowRight size={18} />
+                      </>
+                    )}
                   </button>
                 )}
               </div>
@@ -712,14 +824,10 @@ export default function PreparationDossierPage() {
                   ],
                   ["Projet", project || "À sélectionner"],
                   [
-                    "CV",
-                    cvFiles.length > 0 ? cvFiles[0].name : "Non ajouté",
-                  ],
-                  [
-                    "Diplômes",
-                    diplomaFiles.length > 0
-                      ? `${diplomaFiles.length} ajouté(s)`
-                      : "Non ajoutés",
+                    "Passeport (obligatoire)",
+                    passportFiles.length > 0
+                      ? passportFiles[0].name
+                      : "Non ajouté",
                   ],
                 ].map(([label, status], index) => (
                   <div key={label} className="flex gap-3">
@@ -743,7 +851,7 @@ export default function PreparationDossierPage() {
               </div>
               <div className="mt-8 rounded-xl border border-[#ead9c4] bg-[#fbf2e5] p-4 text-sm text-[#686158]">
                 <LockKeyhole className="mb-2 text-[#df171d]" size={20} />
-                Vos documents sont utilisés uniquement pour l’étude de votre
+                Votre passeport est utilisé uniquement pour l’étude de votre
                 demande.
               </div>
             </aside>
@@ -765,7 +873,7 @@ export default function PreparationDossierPage() {
               [
                 Upload,
                 "1. Envoyez votre demande",
-                "Remplissez le formulaire et déposez vos documents.",
+                "Remplissez le formulaire et déposez votre passeport.",
               ],
               [
                 Search,

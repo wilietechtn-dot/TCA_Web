@@ -1,10 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
   AlertTriangle,
-  Bell,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -12,10 +11,10 @@ import {
   Clock3,
   Download,
   Eye,
-  FilePlus2,
   FileText,
   FolderOpen,
   Globe,
+  Loader2,
   Mail,
   MessageCircle,
   MoreVertical,
@@ -24,152 +23,232 @@ import {
   Search,
   Send,
   Trash2,
-  UserRound,
   X,
 } from "lucide-react";
 
-type Project = "Ausbildung" | "Études" | "Visa étudiant";
-type DossierStatus =
-  | "Nouveau"
-  | "En cours"
-  | "À compléter"
-  | "Presque prêt"
-  | "Prêt à envoyer"
-  | "Envoyé";
+type Project = "Ausbildung" | "Études" | "Visa étudiant" | "Chancenkarte";
+type DossierStatus = "Envoyé" | "À compléter";
 type DocumentStatus = "Reçu" | "Manquant" | "En vérification" | "À préparer";
+type DocumentKey = "personalInfo" | "cv" | "diploma" | "passport";
 
-type CandidateDocument = { name: string; status: DocumentStatus };
+type CandidateDocument = {
+  id?: string | number;
+  key: DocumentKey;
+  name: string;
+  status: DocumentStatus;
+  fileUrl?: string | null;
+};
 
 type Dossier = {
-  id: number;
+  id: number | string;
   name: string;
   initials: string;
   nationality: string;
   project: Project;
   progress: number;
   documentsCount: number;
-  adviser: string;
   updated: string;
   status: DossierStatus;
   phone: string;
   email: string;
+  passportUrl: string | null;
+  internalNote: string;
   documents: CandidateDocument[];
 };
 
-const baseDocuments: CandidateDocument[] = [
-  { name: "Coordonnées personnelles", status: "Reçu" },
-  { name: "CV", status: "Reçu" },
-  { name: "Diplôme du baccalauréat", status: "Reçu" },
-  { name: "Diplôme universitaire", status: "Reçu" },
-  { name: "Relevés de notes", status: "Manquant" },
-  { name: "Certificat d’allemand", status: "En vérification" },
-  { name: "Lettre de motivation", status: "À préparer" },
-];
+type ApiDoc = {
+  id?: string | number;
+  doc_name?: string;
+  status?: string;
+  file_url?: string | null;
+};
 
-const initialDossiers: Dossier[] = [
-  {
-    id: 1,
-    name: "Rania Boughanmi",
-    initials: "RB",
-    nationality: "Tunisienne",
-    project: "Ausbildung",
-    progress: 70,
-    documentsCount: 5,
-    adviser: "Amel Ben Salah",
-    updated: "Aujourd’hui",
-    status: "En cours",
-    phone: "+216 22 456 781",
-    email: "rania.boughanmi@gmail.com",
-    documents: baseDocuments,
-  },
-  {
-    id: 2,
-    name: "Omar Jelassi",
-    initials: "OJ",
-    nationality: "Tunisienne",
-    project: "Études",
-    progress: 40,
-    documentsCount: 3,
-    adviser: "Karim Trabelsi",
-    updated: "Aujourd’hui",
-    status: "À compléter",
-    phone: "+216 55 741 208",
-    email: "omar.jelassi@gmail.com",
-    documents: baseDocuments.map((doc, i) => ({
-      ...doc,
-      status: i < 3 ? "Reçu" : "Manquant",
-    })),
-  },
-  {
-    id: 3,
-    name: "Lina Khemiri",
-    initials: "LK",
-    nationality: "Tunisienne",
-    project: "Visa étudiant",
-    progress: 90,
-    documentsCount: 7,
-    adviser: "Amel Ben Salah",
-    updated: "Hier",
-    status: "Presque prêt",
-    phone: "+216 98 214 635",
-    email: "lina.khemiri@gmail.com",
-    documents: baseDocuments.map((doc) => ({ ...doc, status: "Reçu" })),
-  },
-  {
-    id: 4,
-    name: "Ahmed Ben Salem",
-    initials: "AB",
-    nationality: "Tunisienne",
-    project: "Ausbildung",
-    progress: 100,
-    documentsCount: 7,
-    adviser: "Karim Trabelsi",
-    updated: "28 sept.",
-    status: "Prêt à envoyer",
-    phone: "+216 27 365 190",
-    email: "ahmed.bensalem@gmail.com",
-    documents: baseDocuments.map((doc) => ({ ...doc, status: "Reçu" })),
-  },
-  {
-    id: 5,
-    name: "Sabrine Mansour",
-    initials: "SM",
-    nationality: "Tunisienne",
-    project: "Études",
-    progress: 55,
-    documentsCount: 4,
-    adviser: "Amel Ben Salah",
-    updated: "27 sept.",
-    status: "En cours",
-    phone: "+216 29 864 172",
-    email: "sabrine.mansour@gmail.com",
-    documents: baseDocuments.map((doc, i) => ({
-      ...doc,
-      status: i < 4 ? "Reçu" : "À préparer",
-    })),
-  },
-];
+type ApiDossier = {
+  id: number | string;
+  candidate_name?: string;
+  full_name?: string;
+  nationality?: string | null;
+  project?: string | null;
+  progress?: number | null;
+  status?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  passport_url?: string | null;
+  internal_note?: string | null;
+  updated_label?: string | null;
+  created_at?: string | null;
+  dossier_documents?: ApiDoc[] | null;
+};
+
+const PAGE_SIZE = 10;
+
+function normalizeProject(raw?: string | null): Project {
+  if (raw === "Études" || raw === "Études universitaires") return "Études";
+  if (raw === "Visa étudiant") return "Visa étudiant";
+  if (raw === "Chancenkarte" || raw === "Recherche d’emploi") {
+    return "Chancenkarte";
+  }
+  return "Ausbildung";
+}
+
+function normalizeStatus(raw?: string | null): DossierStatus {
+  return raw === "Envoyé" ? "Envoyé" : "À compléter";
+}
+
+function normalizeDocStatus(raw?: string | null): DocumentStatus {
+  if (
+    raw === "Reçu" ||
+    raw === "Manquant" ||
+    raw === "En vérification" ||
+    raw === "À préparer"
+  ) {
+    return raw;
+  }
+  return "Manquant";
+}
+
+function inferDocKey(docName?: string): DocumentKey {
+  const lower = (docName ?? "").toLowerCase();
+  if (lower.includes("coordonn")) return "personalInfo";
+  if (lower.includes("cv")) return "cv";
+  if (lower.includes("dipl")) return "diploma";
+  return "passport";
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "CA";
+  return parts
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+function computeDocStats(docs: CandidateDocument[]) {
+  const receivedCount = docs.filter((doc) => doc.status === "Reçu").length;
+  const progress =
+    docs.length > 0 ? Math.round((receivedCount / docs.length) * 100) : 0;
+  return { documentsCount: receivedCount, progress };
+}
+
+function mapApiDossier(row: ApiDossier): Dossier {
+  const name = (row.candidate_name ?? row.full_name ?? "Candidat").trim();
+  const passportUrl = row.passport_url ?? null;
+
+  const mappedDocs: CandidateDocument[] = (row.dossier_documents ?? []).map(
+    (d, idx) => {
+      const key = inferDocKey(d.doc_name);
+      return {
+        id: d.id ?? idx,
+        key,
+        name: d.doc_name ?? "Document",
+        status: normalizeDocStatus(d.status),
+        fileUrl:
+          key === "passport"
+            ? (d.file_url ?? passportUrl)
+            : (d.file_url ?? null),
+      };
+    }
+  );
+
+  const stats = computeDocStats(mappedDocs);
+  const updated =
+    row.updated_label ??
+    (row.created_at
+      ? new Date(row.created_at).toLocaleDateString("fr-FR", {
+          day: "numeric",
+          month: "short",
+        })
+      : "Aujourd’hui");
+
+  return {
+    id: row.id,
+    name,
+    initials: getInitials(name),
+    nationality: row.nationality?.trim() || "Non précisée",
+    project: normalizeProject(row.project),
+    progress: typeof row.progress === "number" ? row.progress : stats.progress,
+    documentsCount: stats.documentsCount,
+    updated,
+    status: normalizeStatus(row.status),
+    phone: row.phone ?? "",
+    email: row.email ?? "",
+    passportUrl,
+    internalNote: row.internal_note ?? "",
+    documents: mappedDocs,
+  };
+}
 
 const tabs: Array<{ label: string; value: "Tous" | DossierStatus }> = [
   { label: "Tous", value: "Tous" },
-  { label: "Nouveau", value: "Nouveau" },
-  { label: "En cours", value: "En cours" },
-  { label: "À compléter", value: "À compléter" },
-  { label: "Prêt à envoyer", value: "Prêt à envoyer" },
   { label: "Envoyé", value: "Envoyé" },
+  { label: "À compléter", value: "À compléter" },
 ];
 
 export default function AdminDossiersPage() {
-  const [dossiers, setDossiers] = useState(initialDossiers);
+  const [dossiers, setDossiers] = useState<Dossier[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<"Tous" | DossierStatus>("Tous");
   const [project, setProject] = useState("Tous");
-  const [adviser, setAdviser] = useState("Tous");
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [detailId, setDetailId] = useState<number | null>(null);
-  const [actionId, setActionId] = useState<number | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [selectedIds, setSelectedIds] = useState<Array<number | string>>([]);
+  const [detailId, setDetailId] = useState<number | string | null>(null);
+  const [actionId, setActionId] = useState<number | string | null>(null);
   const [note, setNote] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function loadDossiers() {
+      setLoading(true);
+      setErrorMsg(null);
+      try {
+        const res = await fetch("/api/dossiers", { cache: "no-store" });
+        const data = await res.json();
+        if (!res.ok) {
+          if (active) {
+            setErrorMsg(data.error ?? "Impossible de charger les dossiers.");
+          }
+          return;
+        }
+        if (active && Array.isArray(data.dossiers)) {
+          setDossiers(data.dossiers.map((row: ApiDossier) => mapApiDossier(row)));
+        }
+      } catch {
+        if (active) {
+          setErrorMsg("Erreur réseau lors du chargement de la base de données.");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadDossiers();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedDossier =
+    dossiers.find((item) => item.id === detailId) ?? null;
+
+  useEffect(() => {
+    setNote(selectedDossier?.internalNote ?? "");
+  }, [selectedDossier?.id, selectedDossier?.internalNote]);
+
+  const kpis = useMemo(() => {
+    const total = dossiers.length;
+    const sent = dossiers.filter((d) => d.status === "Envoyé").length;
+    const toComplete = dossiers.filter(
+      (d) => d.status === "À compléter"
+    ).length;
+    const inVerification = dossiers.filter((d) =>
+      d.documents.some((doc) => doc.status === "En vérification")
+    ).length;
+
+    return { total, sent, toComplete, inVerification };
+  }, [dossiers]);
 
   const filteredDossiers = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -182,18 +261,23 @@ export default function AdminDossiersPage() {
         item.phone.includes(query);
       const matchesTab = activeTab === "Tous" || item.status === activeTab;
       const matchesProject = project === "Tous" || item.project === project;
-      const matchesAdviser = adviser === "Tous" || item.adviser === adviser;
-      return matchesSearch && matchesTab && matchesProject && matchesAdviser;
+      return matchesSearch && matchesTab && matchesProject;
     });
-  }, [dossiers, search, activeTab, project, adviser]);
+  }, [dossiers, search, activeTab, project]);
 
-  const selectedDossier =
-    dossiers.find((item) => item.id === detailId) ?? null;
+  const totalPages = Math.max(1, Math.ceil(filteredDossiers.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+
+  const paginatedDossiers = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filteredDossiers.slice(start, start + PAGE_SIZE);
+  }, [filteredDossiers, currentPage]);
+
   const allVisibleSelected =
-    filteredDossiers.length > 0 &&
-    filteredDossiers.every((item) => selectedIds.includes(item.id));
+    paginatedDossiers.length > 0 &&
+    paginatedDossiers.every((item) => selectedIds.includes(item.id));
 
-  function toggleOne(id: number) {
+  function toggleOne(id: number | string) {
     setSelectedIds((current) =>
       current.includes(id)
         ? current.filter((item) => item !== id)
@@ -203,109 +287,259 @@ export default function AdminDossiersPage() {
 
   function toggleAll() {
     if (allVisibleSelected) {
-      const visibleIds = new Set(filteredDossiers.map((item) => item.id));
+      const visibleIds = new Set(paginatedDossiers.map((item) => item.id));
       setSelectedIds((current) =>
         current.filter((id) => !visibleIds.has(id))
       );
     } else {
       setSelectedIds((current) =>
         Array.from(
-          new Set([...current, ...filteredDossiers.map((item) => item.id)])
+          new Set([...current, ...paginatedDossiers.map((item) => item.id)])
         )
       );
     }
   }
 
-  function updateDossierStatus(id: number, status: DossierStatus) {
+  async function updateDossierStatus(
+    id: number | string,
+    status: DossierStatus
+  ) {
     setDossiers((current) =>
-      current.map((item) => (item.id === id ? { ...item, status } : item))
+      current.map((item) =>
+        item.id === id ? { ...item, status, updated: "Aujourd’hui" } : item
+      )
     );
     setActionId(null);
+
+    try {
+      const res = await fetch(`/api/dossiers/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.dossier) {
+          const updated = mapApiDossier(data.dossier);
+          setDossiers((current) =>
+            current.map((item) => (item.id === id ? updated : item))
+          );
+        }
+      }
+    } catch {
+      // Ignorer erreur réseau ponctuelle
+    }
   }
 
-  function changeDocument(id: number, docIndex: number, status: DocumentStatus) {
+  async function changeDocument(
+    id: number | string,
+    docIndex: number,
+    status: DocumentStatus
+  ) {
+    const targetDossier = dossiers.find((item) => item.id === id);
+    const targetDoc = targetDossier?.documents[docIndex];
+
     setDossiers((current) =>
       current.map((item) => {
         if (item.id !== id) return item;
         const updatedDocs = item.documents.map((doc, idx) =>
           idx === docIndex ? { ...doc, status } : doc
         );
-        const receivedCount = updatedDocs.filter(
-          (doc) => doc.status === "Reçu"
-        ).length;
-        const progress = Math.round(
-          (receivedCount / updatedDocs.length) * 100
-        );
+        const stats = computeDocStats(updatedDocs);
         return {
           ...item,
           documents: updatedDocs,
-          documentsCount: receivedCount,
-          progress,
+          ...stats,
+          updated: "Aujourd’hui",
         };
       })
     );
+
+    try {
+      const res = await fetch(`/api/dossiers/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          documentId: targetDoc?.id,
+          documentStatus: status,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.dossier) {
+          const updated = mapApiDossier(data.dossier);
+          setDossiers((current) =>
+            current.map((item) => (item.id === id ? updated : item))
+          );
+        }
+      }
+    } catch {
+      // Ignorer erreur réseau ponctuelle
+    }
   }
 
-  function markSelectedReady() {
+  async function handlePassportUpload(
+    id: number | string,
+    file: File | undefined
+  ) {
+    if (!file) return;
+    const localUrl = URL.createObjectURL(file);
+
+    setDossiers((current) =>
+      current.map((item) => {
+        if (item.id !== id) return item;
+        if (item.passportUrl?.startsWith("blob:")) {
+          URL.revokeObjectURL(item.passportUrl);
+        }
+        const updatedDocs = item.documents.map((doc) =>
+          doc.key === "passport"
+            ? { ...doc, status: "Reçu" as DocumentStatus, fileUrl: localUrl }
+            : doc
+        );
+        const stats = computeDocStats(updatedDocs);
+        return {
+          ...item,
+          passportUrl: localUrl,
+          documents: updatedDocs,
+          ...stats,
+          updated: "Aujourd’hui",
+        };
+      })
+    );
+
+    try {
+      const formData = new FormData();
+      formData.append("passport", file);
+      const res = await fetch(`/api/dossiers/${id}`, {
+        method: "PATCH",
+        body: formData,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.dossier) {
+          URL.revokeObjectURL(localUrl);
+          const updated = mapApiDossier(data.dossier);
+          setDossiers((current) =>
+            current.map((item) => (item.id === id ? updated : item))
+          );
+        }
+      }
+    } catch {
+      // Ignorer erreur réseau ponctuelle
+    }
+  }
+
+  async function handlePassportDelete(id: number | string) {
+    setDossiers((current) =>
+      current.map((item) => {
+        if (item.id !== id) return item;
+        if (item.passportUrl?.startsWith("blob:")) {
+          URL.revokeObjectURL(item.passportUrl);
+        }
+        const updatedDocs = item.documents.map((doc) =>
+          doc.key === "passport"
+            ? { ...doc, status: "Manquant" as DocumentStatus, fileUrl: null }
+            : doc
+        );
+        const stats = computeDocStats(updatedDocs);
+        return {
+          ...item,
+          passportUrl: null,
+          documents: updatedDocs,
+          ...stats,
+          updated: "Aujourd’hui",
+        };
+      })
+    );
+
+    try {
+      const res = await fetch(`/api/dossiers/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ removePassport: true }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.dossier) {
+          const updated = mapApiDossier(data.dossier);
+          setDossiers((current) =>
+            current.map((item) => (item.id === id ? updated : item))
+          );
+        }
+      }
+    } catch {
+      // Ignorer erreur réseau ponctuelle
+    }
+  }
+
+  async function saveInternalNote(id: number | string, value: string) {
     setDossiers((current) =>
       current.map((item) =>
-        selectedIds.includes(item.id)
-          ? { ...item, status: "Prêt à envoyer" }
+        item.id === id ? { ...item, internalNote: value } : item
+      )
+    );
+
+    try {
+      await fetch(`/api/dossiers/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ internal_note: value }),
+      });
+    } catch {
+      // Ignorer erreur réseau ponctuelle
+    }
+  }
+
+  function markSelectedSent() {
+    const ids = [...selectedIds];
+    setDossiers((current) =>
+      current.map((item) =>
+        ids.includes(item.id)
+          ? { ...item, status: "Envoyé", updated: "Aujourd’hui" }
           : item
       )
     );
     setSelectedIds([]);
+
+    ids.forEach((id) => {
+      fetch(`/api/dossiers/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "Envoyé" }),
+      }).catch(() => {});
+    });
   }
 
-  function deleteOne(id: number) {
+  async function deleteOne(id: number | string) {
     setDossiers((current) => current.filter((item) => item.id !== id));
     setSelectedIds((current) => current.filter((item) => item !== id));
     if (detailId === id) setDetailId(null);
     setActionId(null);
+
+    try {
+      await fetch(`/api/dossiers/${id}`, { method: "DELETE" });
+    } catch {
+      // Ignorer erreur réseau ponctuelle
+    }
   }
 
   function deleteSelected() {
-    setDossiers((current) =>
-      current.filter((item) => !selectedIds.includes(item.id))
-    );
-    if (detailId !== null && selectedIds.includes(detailId)) setDetailId(null);
+    const ids = [...selectedIds];
+    setDossiers((current) => current.filter((item) => !ids.includes(item.id)));
+    if (detailId !== null && ids.includes(detailId)) setDetailId(null);
     setSelectedIds([]);
+
+    ids.forEach((id) => {
+      fetch(`/api/dossiers/${id}`, { method: "DELETE" }).catch(() => {});
+    });
   }
 
-  function handleExportCsv() {
-    const headers = [
-      "Candidat",
-      "Nationalité",
-      "Projet",
-      "Progression",
-      "Documents",
-      "Conseiller",
-      "Mise à jour",
-      "Statut",
-    ];
-    const rows = filteredDossiers.map((d) =>
-      [
-        `"${d.name}"`,
-        `"${d.nationality}"`,
-        `"${d.project}"`,
-        `"${d.progress}%"`,
-        `"${d.documentsCount}/7"`,
-        `"${d.adviser}"`,
-        `"${d.updated}"`,
-        `"${d.status}"`,
-      ].join(",")
-    );
-    const csv = [headers.join(","), ...rows].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", "dossiers-tca.csv");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }
+  const startIndex =
+    filteredDossiers.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
+  const endIndex = Math.min(
+    currentPage * PAGE_SIZE,
+    filteredDossiers.length
+  );
 
   return (
     <div className="min-h-screen bg-[#f4eee5] text-[#211f1c]">
@@ -328,72 +562,50 @@ export default function AdminDossiersPage() {
             />
             <input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
               placeholder="Rechercher un candidat..."
               className="h-12 w-full rounded-xl border border-[#e4d1bb] bg-[#fffaf4] pl-11 pr-4 text-sm outline-none focus:border-[#e9151d] focus:ring-4 focus:ring-[#e9151d]/10"
             />
           </label>
-
-          <button
-            type="button"
-            className="relative flex h-12 w-12 items-center justify-center rounded-xl border border-[#e4d1bb] bg-[#fffaf4]"
-            aria-label="Notifications"
-          >
-            <Bell size={21} />
-            <span className="absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#e9151d] px-1 text-xs font-bold text-white">
-              3
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="flex h-12 items-center gap-3 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5eadc] text-sm font-bold">
-              AT
-            </span>
-            <span className="hidden text-sm font-bold sm:block">Admin TCA</span>
-            <ChevronDown size={16} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setModalOpen(true)}
-            className="flex h-12 items-center gap-2 rounded-xl bg-[#df171d] px-5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(223,23,29,.2)] hover:bg-[#bd1117]"
-          >
-            <Plus size={19} />
-            Nouveau dossier
-          </button>
         </div>
       </header>
 
-      {/* ================= CARTES KPI ================= */}
+      {errorMsg && (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-[#bd1117]">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* ================= CARTES KPI DYNAMIQUES ================= */}
       <section className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
         <StatCard
           icon={FolderOpen}
           label="Total des dossiers"
-          value="186"
-          note="+9% par rapport au mois dernier"
+          value={String(kpis.total)}
+          note="Enregistrés dans la base"
           tone="red"
         />
         <StatCard
           icon={Clock3}
           label="Dossiers en cours"
-          value="64"
+          value={String(kpis.inVerification)}
           note="En vérification documentaire"
           tone="gold"
         />
         <StatCard
           icon={Send}
-          label="Prêts à envoyer"
-          value="32"
-          note="+14% par rapport au mois dernier"
+          label="Envoyés"
+          value={String(kpis.sent)}
+          note="Dossiers finalisés et transmis"
           tone="green"
         />
         <StatCard
           icon={AlertTriangle}
-          label="Documents manquants"
-          value="21"
+          label="À compléter"
+          value={String(kpis.toComplete)}
           note="Relance candidat requise"
           tone="pink"
         />
@@ -409,7 +621,10 @@ export default function AdminDossiersPage() {
                 <button
                   key={tab.value}
                   type="button"
-                  onClick={() => setActiveTab(tab.value)}
+                  onClick={() => {
+                    setActiveTab(tab.value);
+                    setPage(1);
+                  }}
                   className={`border-b-2 px-1 py-3 text-xs font-bold transition ${
                     activeTab === tab.value
                       ? "border-[#df171d] text-[#df171d]"
@@ -427,35 +642,30 @@ export default function AdminDossiersPage() {
             <FilterSelect
               label="Projet"
               value={project}
-              onChange={setProject}
-              options={["Tous", "Ausbildung", "Études", "Visa étudiant"]}
-            />
-            <FilterSelect
-              label="Conseiller"
-              value={adviser}
-              onChange={setAdviser}
-              options={["Tous", "Amel Ben Salah", "Karim Trabelsi"]}
+              onChange={(val) => {
+                setProject(val);
+                setPage(1);
+              }}
+              options={[
+                "Tous",
+                "Ausbildung",
+                "Études",
+                "Visa étudiant",
+                "Chancenkarte",
+              ]}
             />
             <button
               type="button"
               onClick={() => {
                 setProject("Tous");
-                setAdviser("Tous");
                 setActiveTab("Tous");
                 setSearch("");
+                setPage(1);
               }}
               className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e4d1bb] bg-[#fffaf4] hover:border-[#e9151d]"
               title="Réinitialiser les filtres"
             >
               <X size={17} />
-            </button>
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="ml-auto flex h-11 items-center gap-2 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4 text-sm font-bold hover:border-[#e9151d]"
-            >
-              <Download size={17} />
-              Exporter
             </button>
           </div>
 
@@ -465,146 +675,171 @@ export default function AdminDossiersPage() {
 
           {/* Table */}
           <div className="overflow-x-auto px-2 pb-2">
-            <table className="w-full min-w-[1080px] table-fixed text-left text-sm xl:min-w-0">
-              <thead className="bg-[#f2e6d7] text-[#51473f]">
-                <tr>
-                  <th className="w-9 rounded-l-xl px-2 py-2.5">
-                    <CheckBox checked={allVisibleSelected} onChange={toggleAll} />
-                  </th>
-                  <th className="w-[18%] px-2 py-2.5">Candidat</th>
-                  <th className="w-[12%] px-2 py-2.5">Projet</th>
-                  <th className="w-[18%] px-2 py-2.5">Progression</th>
-                  <th className="w-[11%] px-2 py-2.5">Documents</th>
-                  <th className="w-[14%] px-2 py-2.5">Conseiller</th>
-                  <th className="w-[11%] px-2 py-2.5">Mise à jour</th>
-                  <th className="w-[12%] px-2 py-2.5">Statut</th>
-                  <th className="w-12 rounded-r-xl px-2 py-2.5 text-center">
-                    Action
-                  </th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {filteredDossiers.map((dossier, index) => {
-                  const selected = selectedIds.includes(dossier.id);
-                  return (
-                    <tr
-                      key={dossier.id}
-                      onClick={() => setDetailId(dossier.id)}
-                      className={`cursor-pointer border-b border-[#dfcebb] transition ${
-                        selected
-                          ? "bg-[#efcbc6]"
-                          : getRowColor(dossier.status, index)
-                      }`}
-                    >
-                      <td
-                        className="px-3 py-3"
-                        onClick={(event) => event.stopPropagation()}
-                      >
+            {loading ? (
+              <div className="flex items-center justify-center gap-2 py-16 text-sm font-semibold text-[#686158]">
+                <Loader2 size={20} className="animate-spin text-[#e9151d]" />
+                Chargement des dossiers...
+              </div>
+            ) : (
+              <>
+                <table className="w-full min-w-[960px] table-fixed text-left text-sm xl:min-w-0">
+                  <thead className="bg-[#f2e6d7] text-[#51473f]">
+                    <tr>
+                      <th className="w-9 rounded-l-xl px-2 py-2.5">
                         <CheckBox
-                          checked={selected}
-                          onChange={() => toggleOne(dossier.id)}
+                          checked={allVisibleSelected}
+                          onChange={toggleAll}
                         />
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="flex items-center gap-2.5">
-                          <span
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${getAvatarColor(
-                              dossier.status
-                            )}`}
-                          >
-                            {dossier.initials}
-                          </span>
-                          <span className="truncate font-bold">
-                            {dossier.name}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="truncate px-3 py-3">{dossier.project}</td>
-                      <td className="px-3 py-3">
-                        <Progress value={dossier.progress} />
-                      </td>
-                      <td className="px-3 py-3 font-bold">
-                        {dossier.documentsCount} / 7
-                      </td>
-                      <td className="truncate px-3 py-3">{dossier.adviser}</td>
-                      <td className="truncate px-3 py-3">{dossier.updated}</td>
-                      <td className="px-3 py-3">
-                        <StatusBadge status={dossier.status} />
-                      </td>
-                      <td
-                        className="relative px-3 py-3 text-center"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setActionId((current) =>
-                              current === dossier.id ? null : dossier.id
-                            )
-                          }
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#efe4d5]"
-                          aria-label={`Actions pour ${dossier.name}`}
-                        >
-                          <MoreVertical size={19} />
-                        </button>
+                      </th>
+                      <th className="w-[22%] px-2 py-2.5">Candidat</th>
+                      <th className="w-[14%] px-2 py-2.5">Projet</th>
+                      <th className="w-[20%] px-2 py-2.5">Progression</th>
+                      <th className="w-[12%] px-2 py-2.5">Documents</th>
+                      <th className="w-[14%] px-2 py-2.5">Mise à jour</th>
+                      <th className="w-[14%] px-2 py-2.5">Statut</th>
+                      <th className="w-12 rounded-r-xl px-2 py-2.5 text-center">
+                        Action
+                      </th>
+                    </tr>
+                  </thead>
 
-                        {actionId === dossier.id && (
-                          <div
-                            className={`absolute right-8 z-30 w-48 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] p-1.5 text-left shadow-[0_14px_35px_rgba(37,31,27,.18)] ${
-                              index >= filteredDossiers.length - 2
-                                ? "bottom-10"
-                                : "top-10"
-                            }`}
+                  <tbody>
+                    {paginatedDossiers.map((dossier, index) => {
+                      const selected = selectedIds.includes(dossier.id);
+                      return (
+                        <tr
+                          key={dossier.id}
+                          onClick={() => setDetailId(dossier.id)}
+                          className={`cursor-pointer border-b border-[#dfcebb] transition ${
+                            selected
+                              ? "bg-[#efcbc6]"
+                              : getRowColor(dossier.status, index)
+                          }`}
+                        >
+                          <td
+                            className="px-3 py-3"
+                            onClick={(event) => event.stopPropagation()}
                           >
-                            <ActionButton
-                              icon={Eye}
-                              label="Voir le dossier"
-                              onClick={() => {
-                                setDetailId(dossier.id);
-                                setActionId(null);
-                              }}
+                            <CheckBox
+                              checked={selected}
+                              onChange={() => toggleOne(dossier.id)}
                             />
-                            <ActionButton
-                              icon={Check}
-                              label="Prêt à envoyer"
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="flex items-center gap-2.5">
+                              <span
+                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${getAvatarColor(
+                                  dossier.status
+                                )}`}
+                              >
+                                {dossier.initials}
+                              </span>
+                              <div className="flex min-w-0 flex-wrap items-center gap-1">
+                                <span className="truncate font-bold">
+                                  {dossier.name}
+                                </span>
+                                {dossier.passportUrl && (
+                                  <span
+                                    title="Passeport disponible"
+                                    className="inline-flex shrink-0 items-center rounded bg-[#fffaf4]/90 px-1.5 py-0.5 text-[10px] font-bold text-[#24723d] ring-1 ring-[#e4d1bb]"
+                                  >
+                                    Passeport
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="truncate px-3 py-3">
+                            {dossier.project}
+                          </td>
+                          <td className="px-3 py-3">
+                            <Progress value={dossier.progress} />
+                          </td>
+                          <td className="px-3 py-3 font-bold">
+                            {dossier.documentsCount} /{" "}
+                            {dossier.documents.length}
+                          </td>
+                          <td className="truncate px-3 py-3">
+                            {dossier.updated}
+                          </td>
+                          <td className="px-3 py-3">
+                            <StatusBadge status={dossier.status} />
+                          </td>
+                          <td
+                            className="relative px-3 py-3 text-center"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            <button
+                              type="button"
                               onClick={() =>
-                                updateDossierStatus(
-                                  dossier.id,
-                                  "Prêt à envoyer"
+                                setActionId((current) =>
+                                  current === dossier.id ? null : dossier.id
                                 )
                               }
-                            />
-                            <ActionButton
-                              icon={Mail}
-                              label="À compléter"
-                              onClick={() =>
-                                updateDossierStatus(dossier.id, "À compléter")
-                              }
-                            />
-                            <ActionButton
-                              icon={Trash2}
-                              label="Supprimer"
-                              danger
-                              onClick={() => deleteOne(dossier.id)}
-                            />
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#efe4d5]"
+                              aria-label={`Actions pour ${dossier.name}`}
+                            >
+                              <MoreVertical size={19} />
+                            </button>
 
-            {filteredDossiers.length === 0 && (
-              <div className="py-14 text-center text-sm text-[#686158]">
-                Aucun dossier trouvé.
-              </div>
+                            {actionId === dossier.id && (
+                              <div
+                                className={`absolute right-8 z-30 w-48 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] p-1.5 text-left shadow-[0_14px_35px_rgba(37,31,27,.18)] ${
+                                  index >= paginatedDossiers.length - 2
+                                    ? "bottom-10"
+                                    : "top-10"
+                                }`}
+                              >
+                                <ActionButton
+                                  icon={Eye}
+                                  label="Voir le dossier"
+                                  onClick={() => {
+                                    setDetailId(dossier.id);
+                                    setActionId(null);
+                                  }}
+                                />
+                                <ActionButton
+                                  icon={Check}
+                                  label="Envoyé"
+                                  onClick={() =>
+                                    updateDossierStatus(dossier.id, "Envoyé")
+                                  }
+                                />
+                                <ActionButton
+                                  icon={Mail}
+                                  label="À compléter"
+                                  onClick={() =>
+                                    updateDossierStatus(
+                                      dossier.id,
+                                      "À compléter"
+                                    )
+                                  }
+                                />
+                                <ActionButton
+                                  icon={Trash2}
+                                  label="Supprimer"
+                                  danger
+                                  onClick={() => deleteOne(dossier.id)}
+                                />
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+
+                {filteredDossiers.length === 0 && (
+                  <div className="py-14 text-center text-sm text-[#686158]">
+                    Aucun dossier trouvé dans la base de données.
+                  </div>
+                )}
+              </>
             )}
           </div>
 
-          {/* Pied de tableau */}
+          {/* Pied de tableau avec pagination dynamique */}
           <div className="flex flex-col gap-4 border-t border-[#e6d8c7] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               {selectedIds.length > 0 && (
@@ -615,11 +850,11 @@ export default function AdminDossiersPage() {
                   </span>
                   <button
                     type="button"
-                    onClick={markSelectedReady}
+                    onClick={markSelectedSent}
                     className="flex items-center gap-2 rounded-lg bg-[#df171d] px-4 py-2 text-xs font-bold text-white"
                   >
                     <Check size={15} />
-                    Marquer prêts
+                    Marquer envoyés
                   </button>
                   <button
                     type="button"
@@ -635,33 +870,46 @@ export default function AdminDossiersPage() {
 
             <div className="flex items-center justify-end gap-2 text-sm text-[#686158]">
               <span className="mr-3 hidden sm:block">
-                Affichage de 1 à {filteredDossiers.length} sur 186
+                Affichage de {startIndex} à {endIndex} sur{" "}
+                {filteredDossiers.length}
               </span>
-              <PageButton>
+              <PageButton
+                disabled={currentPage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
                 <ChevronLeft size={17} />
               </PageButton>
-              <PageButton active>1</PageButton>
-              <PageButton>2</PageButton>
-              <PageButton>3</PageButton>
-              <span>…</span>
-              <PageButton>38</PageButton>
-              <PageButton>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                <PageButton
+                  key={p}
+                  active={p === currentPage}
+                  onClick={() => setPage(p)}
+                >
+                  {p}
+                </PageButton>
+              ))}
+              <PageButton
+                disabled={currentPage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
                 <ChevronRight size={17} />
               </PageButton>
             </div>
           </div>
         </article>
 
-        {/* Répartition par projet */}
-        <ProjectChart />
+        {/* Répartition par projet dynamique */}
+        <ProjectChart dossiers={dossiers} />
       </section>
 
       {/* ================= PANNEAU LATÉRAL DÉTAILS ================= */}
       {selectedDossier && (
         <DetailsPanel
+          key={selectedDossier.id}
           dossier={selectedDossier}
           note={note}
           setNote={setNote}
+          onSaveNote={() => saveInternalNote(selectedDossier.id, note)}
           onClose={() => setDetailId(null)}
           onChangeStatus={(status) =>
             updateDossierStatus(selectedDossier.id, status)
@@ -669,19 +917,10 @@ export default function AdminDossiersPage() {
           onChangeDocument={(docIndex, status) =>
             changeDocument(selectedDossier.id, docIndex, status)
           }
-        />
-      )}
-
-      {/* ================= MODALE NOUVEAU DOSSIER ================= */}
-      {modalOpen && (
-        <NewDossierModal
-          onClose={() => setModalOpen(false)}
-          onCreate={(dossier) => {
-            setDossiers((current) => [...current, dossier]);
-            setDetailId(dossier.id);
-            setModalOpen(false);
-          }}
-          nextId={Math.max(0, ...dossiers.map((item) => item.id)) + 1}
+          onUploadPassport={(file) =>
+            handlePassportUpload(selectedDossier.id, file)
+          }
+          onDeletePassport={() => handlePassportDelete(selectedDossier.id)}
         />
       )}
     </div>
@@ -797,12 +1036,8 @@ function Progress({ value }: { value: number }) {
 
 function StatusBadge({ status }: { status: DossierStatus }) {
   const styles: Record<DossierStatus, string> = {
-    Nouveau: "bg-[#ebe7e2] text-[#686158]",
-    "En cours": "bg-[#fff1c9] text-[#946b00]",
-    "À compléter": "bg-[#fde1df] text-[#bd1117]",
-    "Presque prêt": "bg-[#fff1c9] text-[#946b00]",
-    "Prêt à envoyer": "bg-[#e4f4e8] text-[#24723d]",
     Envoyé: "bg-[#e4f4e8] text-[#24723d]",
+    "À compléter": "bg-[#fde1df] text-[#bd1117]",
   };
   return (
     <span
@@ -814,36 +1049,20 @@ function StatusBadge({ status }: { status: DossierStatus }) {
 }
 
 function getRowColor(status: DossierStatus, index: number) {
-  if (status === "Prêt à envoyer" || status === "Envoyé") {
+  if (status === "Envoyé") {
     return index % 2 === 0
       ? "bg-[#edf7ee] hover:bg-[#dff0e2]"
       : "bg-[#e6f2e8] hover:bg-[#d9ebdc]";
   }
 
-  if (status === "En cours" || status === "Presque prêt") {
-    return index % 2 === 0
-      ? "bg-[#fff6dc] hover:bg-[#f9edc8]"
-      : "bg-[#fcedcf] hover:bg-[#f5e2bb]";
-  }
-
-  if (status === "À compléter") {
-    return index % 2 === 0
-      ? "bg-[#fdebea] hover:bg-[#f8ddda]"
-      : "bg-[#f8e2df] hover:bg-[#f2d4d0]";
-  }
-
   return index % 2 === 0
-    ? "bg-[#efebe6] hover:bg-[#e5dfd8]"
-    : "bg-[#e9e3dd] hover:bg-[#ded7cf]";
+    ? "bg-[#fdebea] hover:bg-[#f8ddda]"
+    : "bg-[#f8e2df] hover:bg-[#f2d4d0]";
 }
 
 function getAvatarColor(status: DossierStatus) {
-  if (status === "Prêt à envoyer" || status === "Envoyé")
-    return "bg-[#cfe9d4] text-[#24723d]";
-  if (status === "En cours" || status === "Presque prêt")
-    return "bg-[#f7dfa3] text-[#815b00]";
-  if (status === "À compléter") return "bg-[#f4c9c5] text-[#a91218]";
-  return "bg-[#ddd6cf] text-[#5f574f]";
+  if (status === "Envoyé") return "bg-[#cfe9d4] text-[#24723d]";
+  return "bg-[#f4c9c5] text-[#a91218]";
 }
 
 function ActionButton({
@@ -875,18 +1094,25 @@ function DetailsPanel({
   dossier,
   note,
   setNote,
+  onSaveNote,
   onClose,
   onChangeStatus,
   onChangeDocument,
+  onUploadPassport,
+  onDeletePassport,
 }: {
   dossier: Dossier;
   note: string;
   setNote: (value: string) => void;
+  onSaveNote: () => void;
   onClose: () => void;
   onChangeStatus: (status: DossierStatus) => void;
   onChangeDocument: (index: number, status: DocumentStatus) => void;
+  onUploadPassport: (file: File | undefined) => void;
+  onDeletePassport: () => void;
 }) {
   const cleanPhone = dossier.phone.replace(/\D/g, "");
+  const slugName = dossier.name.replace(/\s+/g, "-");
 
   return (
     <aside className="fixed bottom-4 right-4 top-4 z-50 w-[375px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_22px_70px_rgba(37,31,27,.28)]">
@@ -920,7 +1146,11 @@ function DetailsPanel({
         </div>
       </div>
 
+      {/* Coordonnées personnelles */}
       <div className="space-y-3 border-b border-[#eadbc9] py-4 text-sm">
+        <p className="text-xs font-extrabold uppercase tracking-wide text-[#686158]">
+          Coordonnées personnelles
+        </p>
         <div className="flex items-center gap-3">
           <Globe size={18} className="shrink-0" />
           <span>Nationalité : {dossier.nationality}</span>
@@ -933,10 +1163,6 @@ function DetailsPanel({
           <Mail size={18} className="shrink-0" />
           <span>{dossier.email}</span>
         </div>
-        <div className="flex items-center gap-3">
-          <UserRound size={18} className="shrink-0" />
-          <span>Conseiller : {dossier.adviser}</span>
-        </div>
       </div>
 
       <div className="border-b border-[#eadbc9] py-4">
@@ -947,47 +1173,94 @@ function DetailsPanel({
         <Progress value={dossier.progress} />
       </div>
 
-      {/* Checklist des documents */}
+      {/* Pièces du dossier */}
       <div className="border-b border-[#eadbc9] py-4">
         <h3 className="text-sm font-extrabold">
-          Pièces du dossier ({dossier.documentsCount} / 7)
+          Pièces du dossier ({dossier.documentsCount} / {dossier.documents.length}
+          )
         </h3>
         <div className="mt-3 divide-y divide-[#eadbc9]">
-          {dossier.documents.map((doc, index) => (
-            <div key={doc.name} className="flex items-center gap-2 py-2.5">
-              <FileText
-                size={15}
-                className={
-                  doc.status === "Manquant"
-                    ? "shrink-0 text-[#e9151d]"
-                    : "shrink-0 text-[#686158]"
-                }
-              />
-              <span className="min-w-0 flex-1 truncate text-xs font-medium">
-                {doc.name}
-              </span>
-              <select
-                value={doc.status}
-                onChange={(e) =>
-                  onChangeDocument(index, e.target.value as DocumentStatus)
-                }
-                aria-label={`Statut de ${doc.name}`}
-                className="rounded-lg border border-[#e4d1bb] bg-[#fffaf4] px-2 py-1 text-[11px] font-bold outline-none focus:border-[#e9151d]"
+          {dossier.documents.map((doc, index) => {
+            const passportLink = doc.fileUrl ?? dossier.passportUrl;
+            return (
+              <div
+                key={`${doc.key}-${doc.id ?? index}`}
+                className="flex items-center gap-1.5 py-2.5"
               >
-                <option value="Reçu">Reçu</option>
-                <option value="Manquant">Manquant</option>
-                <option value="En vérification">En vérification</option>
-                <option value="À préparer">À préparer</option>
-              </select>
-            </div>
-          ))}
-        </div>
-      </div>
+                <FileText
+                  size={15}
+                  className={
+                    doc.status === "Manquant"
+                      ? "shrink-0 text-[#e9151d]"
+                      : "shrink-0 text-[#686158]"
+                  }
+                />
+                <span className="min-w-0 flex-1 truncate text-xs font-medium">
+                  {doc.name}
+                </span>
 
-      {/* Suivi chronologique */}
-      <div className="border-b border-[#eadbc9] py-4">
-        <h3 className="text-sm font-extrabold">Suivi du dossier</h3>
-        <Timeline />
+                {doc.key === "passport" && (
+                  <>
+                    {passportLink ? (
+                      <>
+                        <a
+                          href={passportLink}
+                          download={`Passeport-${slugName}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Télécharger le passeport"
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#e4d1bb] bg-[#fffaf4] text-[#24723d] transition hover:border-[#24723d] hover:bg-[#e4f4e8]"
+                        >
+                          <Download size={13} />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={onDeletePassport}
+                          title="Supprimer le passeport"
+                          aria-label="Supprimer le passeport"
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#e4d1bb] bg-[#fffaf4] text-[#df171d] transition hover:border-[#df171d] hover:bg-[#fdebea]"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </>
+                    ) : (
+                      <label
+                        title="Ajouter le passeport"
+                        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#e4d1bb] bg-[#fffaf4] px-2 text-[11px] font-bold text-[#211f1c] transition hover:border-[#df171d] hover:text-[#df171d]"
+                      >
+                        <Plus size={12} />
+                        <span>Ajouter</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.jpg,.jpeg,.png"
+                          className="hidden"
+                          onChange={(e) => {
+                            onUploadPassport(e.target.files?.[0]);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                    )}
+                  </>
+                )}
+
+                <select
+                  value={doc.status}
+                  onChange={(e) =>
+                    onChangeDocument(index, e.target.value as DocumentStatus)
+                  }
+                  aria-label={`Statut de ${doc.name}`}
+                  className="rounded-lg border border-[#e4d1bb] bg-[#fffaf4] px-2 py-1 text-[11px] font-bold outline-none focus:border-[#e9151d]"
+                >
+                  <option value="Reçu">Reçu</option>
+                  <option value="Manquant">Manquant</option>
+                  <option value="En vérification">En vérification</option>
+                  <option value="À préparer">À préparer</option>
+                </select>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Note interne */}
@@ -997,6 +1270,7 @@ function DetailsPanel({
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
+            onBlur={onSaveNote}
             placeholder="Ajouter une note de suivi..."
             className="mt-2 h-20 w-full resize-none rounded-xl border border-[#e4d1bb] bg-[#f2e6d7]/60 p-3 text-xs font-normal text-[#211f1c] outline-none focus:border-[#e9151d]"
           />
@@ -1010,12 +1284,8 @@ function DetailsPanel({
           aria-label="Changer le statut du dossier"
           className="h-12 w-full rounded-xl bg-[#e9151d] px-4 text-sm font-bold text-white outline-none hover:bg-[#bd1117]"
         >
-          <option value="Nouveau">Statut : Nouveau</option>
-          <option value="En cours">Statut : En cours</option>
-          <option value="À compléter">Statut : À compléter</option>
-          <option value="Presque prêt">Statut : Presque prêt</option>
-          <option value="Prêt à envoyer">Statut : Prêt à envoyer</option>
           <option value="Envoyé">Statut : Envoyé</option>
+          <option value="À compléter">Statut : À compléter</option>
         </select>
 
         <div className="grid grid-cols-2 gap-2">
@@ -1042,95 +1312,96 @@ function DetailsPanel({
   );
 }
 
-function Timeline() {
-  const steps: Array<[string, string, boolean]> = [
-    ["Demande reçue", "25 sept. 2026", true],
-    ["Premier contact", "26 sept. 2026", true],
-    ["Documents vérifiés", "En cours", true],
-    ["Dossier finalisé", "À venir", false],
+function ProjectChart({ dossiers }: { dossiers: Dossier[] }) {
+  const total = dossiers.length;
+  const projectsList: Array<{ label: Project; color: string; tint: string }> = [
+    { label: "Ausbildung", color: "#e9151d", tint: "#fdebea" },
+    { label: "Études", color: "#e7aa18", tint: "#fbf2dc" },
+    { label: "Visa étudiant", color: "#2b241f", tint: "#f1ebe4" },
+    { label: "Chancenkarte", color: "#24723d", tint: "#e6f4ea" },
   ];
 
+  const stats = projectsList.map(({ label, color, tint }) => {
+    const count = dossiers.filter((d) => d.project === label).length;
+    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+    const degrees = total > 0 ? (count / total) * 360 : 0;
+    return { label, color, tint, count, pct, degrees };
+  });
+
+  let currentDeg = 0;
+  const gradientStops =
+    total === 0
+      ? "#e6d8c7 0deg 360deg"
+      : stats
+          .filter((item) => item.degrees > 0)
+          .map((item) => {
+            const start = currentDeg;
+            currentDeg += item.degrees;
+            return `${item.color} ${start}deg ${currentDeg}deg`;
+          })
+          .join(", ");
+
+  const topProject = [...stats].sort((a, b) => b.count - a.count)[0];
+
   return (
-    <div className="mt-3 space-y-0">
-      {steps.map(([label, date, active], index) => (
-        <div
-          key={label}
-          className="relative flex min-h-10 items-start gap-3 text-xs"
-        >
-          <span
-            className={`relative z-10 mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 ${
-              active
-                ? "border-[#e9151d] bg-[#e9151d] text-white"
-                : "border-[#d7cec5] bg-[#fffaf4]"
-            }`}
-          >
-            {active && index < 2 ? <Check size={12} /> : null}
+    <article className="rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-6 shadow-[0_10px_30px_rgba(77,55,36,.06)]">
+      <div className="grid items-center gap-8 lg:grid-cols-[240px_180px_1fr]">
+        <div className="space-y-3">
+          <span className="inline-flex items-center rounded-full border border-[#e6d8c7] bg-[#f8eee1] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#686158]">
+            Statistiques
           </span>
-          {index < 3 && (
-            <span
-              className={`absolute left-[9px] top-5 h-6 w-0.5 ${
-                active ? "bg-[#e9151d]" : "bg-[#d7cec5]"
-              }`}
-            />
+          <div>
+            <h2 className="text-xl font-extrabold tracking-tight text-[#211f1c]">
+              Répartition par projet
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-[#686158]">
+              Vue d’ensemble des dossiers actifs enregistrés dans la base.
+            </p>
+          </div>
+
+          {total > 0 && topProject && topProject.count > 0 && (
+            <div className="rounded-xl border border-[#eadbc9] bg-[#fbf7f0] px-3.5 py-2.5 text-xs">
+              <span className="text-[#686158]">Projet dominant : </span>
+              <span className="font-extrabold text-[#211f1c]">
+                {topProject.label}
+              </span>
+              <span className="ml-1 font-bold text-[#df171d]">
+                ({topProject.pct}%)
+              </span>
+            </div>
           )}
-          <span className="flex-1 font-bold">{label}</span>
-          <span
-            className={
-              date === "En cours"
-                ? "font-bold text-[#e9151d]"
-                : "text-[#686158]"
-            }
+        </div>
+
+        <div className="flex justify-center">
+          <div
+            className="relative flex h-40 w-40 shrink-0 items-center justify-center rounded-full shadow-inner transition-transform duration-300 hover:scale-[1.02]"
+            style={{
+              background: `conic-gradient(${gradientStops || "#e6d8c7 0deg 360deg"})`,
+            }}
           >
-            {date}
-          </span>
+            <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full border border-[#efe2d2] bg-[#fffaf4] shadow-sm">
+              <span className="text-2xl font-black leading-none text-[#211f1c]">
+                {total}
+              </span>
+              <span className="mt-1 text-[11px] font-semibold text-[#686158]">
+                dossier{total > 1 ? "s" : ""} actif{total > 1 ? "s" : ""}
+              </span>
+            </div>
+          </div>
         </div>
-      ))}
-    </div>
-  );
-}
 
-function ProjectChart() {
-  return (
-    <article className="flex flex-col items-center gap-6 rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_10px_30px_rgba(77,55,36,.06)] sm:flex-row">
-      <div>
-        <h2 className="text-lg font-extrabold">Répartition par projet</h2>
-        <p className="mt-1 text-xs text-[#686158]">
-          Vue d’ensemble des dossiers actifs
-        </p>
-      </div>
-
-      <div
-        className="relative h-36 w-36 shrink-0 rounded-full"
-        style={{
-          background:
-            "conic-gradient(#e9151d 0 48%, #f4b335 48% 82%, #30261f 82% 100%)",
-        }}
-      >
-        <div className="absolute inset-7 flex flex-col items-center justify-center rounded-full bg-[#fffaf4]">
-          <span className="text-xl font-extrabold">186</span>
-          <span className="text-xs text-[#686158]">dossiers</span>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {stats.map((item) => (
+            <Legend
+              key={item.label}
+              color={item.color}
+              tint={item.tint}
+              label={item.label}
+              pct={item.pct}
+              count={`${item.count} dossier${item.count > 1 ? "s" : ""}`}
+            />
+          ))}
         </div>
-      </div>
-
-      <div className="grid flex-1 gap-3 text-xs">
-        <Legend
-          color="#e9151d"
-          label="Ausbildung"
-          value="48%"
-          count="89 dossiers"
-        />
-        <Legend
-          color="#f4b335"
-          label="Études"
-          value="34%"
-          count="63 dossiers"
-        />
-        <Legend
-          color="#30261f"
-          label="Visa étudiant"
-          value="18%"
-          count="34 dossiers"
-        />
       </div>
     </article>
   );
@@ -1138,166 +1409,72 @@ function ProjectChart() {
 
 function Legend({
   color,
+  tint,
   label,
-  value,
+  pct,
   count,
 }: {
   color: string;
+  tint: string;
   label: string;
-  value: string;
+  pct: number;
   count: string;
 }) {
   return (
-    <div className="grid grid-cols-[12px_1fr_auto] items-center gap-3">
-      <span
-        className="h-3 w-3 rounded-full"
-        style={{ backgroundColor: color }}
-      />
-      <span className="font-bold">{label}</span>
-      <div className="text-right">
-        <span className="font-bold">{value}</span>
-        <p className="text-[10px] text-[#686158]">{count}</p>
-      </div>
-    </div>
-  );
-}
-
-function NewDossierModal({
-  onClose,
-  onCreate,
-  nextId,
-}: {
-  onClose: () => void;
-  onCreate: (dossier: Dossier) => void;
-  nextId: number;
-}) {
-  const [name, setName] = useState("");
-  const [nationality, setNationality] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [project, setProject] = useState<Project>("Ausbildung");
-
-  function submit() {
-    if (!name.trim() || !email.trim()) return;
-    const initials = name
-      .split(" ")
-      .map((part) => part[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase();
-    onCreate({
-      id: nextId,
-      name,
-      initials,
-      nationality: nationality.trim() || "Non précisée",
-      email,
-      phone,
-      project,
-      progress: 0,
-      documentsCount: 0,
-      adviser: "Amel Ben Salah",
-      updated: "Aujourd’hui",
-      status: "Nouveau",
-      documents: baseDocuments.map((doc) => ({ ...doc, status: "Manquant" })),
-    });
-  }
-
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#211f1c]/55 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-6 shadow-2xl">
-        <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-extrabold">Nouveau dossier</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-2 hover:bg-[#f2e6d7]"
+    <div className="rounded-xl border border-[#eadbc9] bg-[#fbf7f0]/80 p-3.5 transition hover:border-[#d8c1a7] hover:bg-[#fffdf9]">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg"
+            style={{ backgroundColor: tint }}
           >
-            <X size={20} />
-          </button>
+            <span
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: color }}
+            />
+          </span>
+          <span className="truncate text-xs font-extrabold text-[#211f1c]">
+            {label}
+          </span>
         </div>
 
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <Input label="Nom complet" value={name} onChange={setName} />
-          <Input
-            label="Nationalité"
-            value={nationality}
-            onChange={setNationality}
-            placeholder="Ex. Tunisienne"
+        <div className="text-right">
+          <span className="text-sm font-black text-[#211f1c]">{pct}%</span>
+        </div>
+      </div>
+
+      <div className="mt-2.5 flex items-center gap-2.5">
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e8dccb]">
+          <div
+            className="h-full rounded-full transition-all duration-500"
+            style={{ width: `${pct}%`, backgroundColor: color }}
           />
-          <Input label="E-mail" value={email} onChange={setEmail} />
-          <Input label="Téléphone" value={phone} onChange={setPhone} />
-          <label className="text-sm font-bold sm:col-span-2">
-            Projet
-            <select
-              value={project}
-              onChange={(e) => setProject(e.target.value as Project)}
-              className="mt-2 h-11 w-full rounded-xl border border-[#e4d1bb] bg-white px-3 font-normal outline-none focus:border-[#e9151d]"
-            >
-              <option>Ausbildung</option>
-              <option>Études</option>
-              <option>Visa étudiant</option>
-            </select>
-          </label>
         </div>
-
-        <div className="mt-6 flex justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-[#e4d1bb] px-5 py-3 text-sm font-bold"
-          >
-            Annuler
-          </button>
-          <button
-            type="button"
-            onClick={submit}
-            className="flex items-center gap-2 rounded-xl bg-[#e9151d] px-5 py-3 text-sm font-bold text-white hover:bg-[#bd1117]"
-          >
-            <FilePlus2 size={17} />
-            Créer le dossier
-          </button>
-        </div>
+        <span className="shrink-0 text-[11px] font-medium text-[#686158]">
+          {count}
+        </span>
       </div>
     </div>
-  );
-}
-
-function Input({
-  label,
-  value,
-  onChange,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-}) {
-  return (
-    <label className="text-sm font-bold">
-      {label}
-      <input
-        type="text"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        className="mt-2 h-11 w-full rounded-xl border border-[#e4d1bb] bg-white px-3 font-normal outline-none focus:border-[#e9151d]"
-      />
-    </label>
   );
 }
 
 function PageButton({
   children,
   active = false,
+  disabled = false,
+  onClick,
 }: {
   children: ReactNode;
   active?: boolean;
+  disabled?: boolean;
+  onClick?: () => void;
 }) {
   return (
     <button
       type="button"
-      className={`flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 font-bold transition ${
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
         active
           ? "border-[#e9151d] bg-[#e9151d] text-white"
           : "border-[#e4d1bb] bg-[#fffaf4] hover:border-[#e9151d]"

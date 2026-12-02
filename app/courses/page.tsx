@@ -122,23 +122,6 @@ export default function CoursesPage() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-7xl px-5 pb-10 lg:px-8">
-          <div className="grid overflow-hidden rounded-3xl border border-[#e6d8c7] bg-[#fffdf8] shadow-[0_18px_45px_rgba(71,53,35,0.1)] lg:grid-cols-[0.85fr_1.15fr]">
-            <div className="flex flex-col justify-center p-8 md:p-12">
-              <h2 className="font-serif text-4xl font-bold">Cours individuels & préparation aux examens</h2>
-              <p className="mt-4 leading-7 text-[#686158]">Progressez plus vite avec un accompagnement personnalisé et ciblé.</p>
-              <p className="mt-6 text-2xl font-bold">50 DT <span className="text-base font-normal">/ heure</span></p>
-              <p className="mt-2">Pack 5 heures — <span className="font-bold text-[#df171d]">200 DT</span></p>
-              <Link href="/registration" className="mt-7 inline-flex w-fit items-center gap-2 rounded-lg bg-[#df171d] px-6 py-3.5 font-semibold text-white">
-                Réserver un cours <ArrowRight size={18} />
-              </Link>
-            </div>
-            <div className="relative min-h-[360px]">
-              <Image src="/images/courses/individual-frankfurt.png" alt="Vue de Francfort" fill sizes="(max-width: 1024px) 100vw, 58vw" className="object-cover" />
-            </div>
-          </div>
-        </section>
-
         <section className="mx-auto grid max-w-7xl gap-5 px-5 py-10 md:grid-cols-3 lg:px-8">
           {formats.map(({ icon: Icon, title, text }) => (
             <article key={title} className="flex items-start gap-5 rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-7 shadow-sm">

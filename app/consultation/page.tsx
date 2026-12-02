@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, type FormEvent, type ChangeEvent } from "react";
+import React, { useRef, useState, type FormEvent, type ChangeEvent } from "react";
 import Image from "next/image";
 import SiteLayout from "@/components/layout/(site)/layout";
 import {
@@ -17,6 +17,9 @@ import {
   ChevronDown,
   CheckCircle2,
   Loader2,
+  Upload,
+  FileText,
+  X,
 } from "lucide-react";
 
 interface ConsultationFormData {
@@ -27,6 +30,8 @@ interface ConsultationFormData {
   message: string;
 }
 
+const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 Mo
+
 export default function ConsultationPage() {
   const [formData, setFormData] = useState<ConsultationFormData>({
     fullName: "",
@@ -36,9 +41,15 @@ export default function ConsultationPage() {
     message: "",
   });
 
+  const [cvFile, setCvFile] = useState<File | null>(null);
+  const [diplomaFile, setDiplomaFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>("");
+
+  const successRef = useRef<HTMLDivElement>(null);
+  const cvInputRef = useRef<HTMLInputElement>(null);
+  const diplomaInputRef = useRef<HTMLInputElement>(null);
 
   const handleChange = (
     e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -50,30 +61,129 @@ export default function ConsultationPage() {
     }));
   };
 
+  const validateAndSetFile = (
+    e: ChangeEvent<HTMLInputElement>,
+    label: string,
+    setter: (file: File | null) => void,
+    inputRef: React.RefObject<HTMLInputElement | null>
+  ) => {
+    setErrorMsg("");
+    const file = e.target.files?.[0] ?? null;
+    if (!file) {
+      setter(null);
+      return;
+    }
+
+    if (file.size > MAX_FILE_BYTES) {
+      setErrorMsg(`Le fichier ${label} ne doit pas dépasser 5 Mo.`);
+      if (inputRef.current) inputRef.current.value = "";
+      setter(null);
+      return;
+    }
+
+    setter(file);
+  };
+
+  const clearCv = () => {
+    setCvFile(null);
+    if (cvInputRef.current) {
+      cvInputRef.current.value = "";
+    }
+  };
+
+  const clearDiploma = () => {
+    setDiplomaFile(null);
+    if (diplomaInputRef.current) {
+      diplomaInputRef.current.value = "";
+    }
+  };
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMsg("");
+
+    const normalizedEmail = formData.email.trim().toLowerCase();
+
+    if (
+      !formData.fullName.trim() ||
+      !normalizedEmail ||
+      !formData.phone.trim() ||
+      !formData.germanLevel ||
+      !formData.message.trim()
+    ) {
+      setErrorMsg("Veuillez remplir tous les champs obligatoires.");
+      return;
+    }
+
+    if (!cvFile) {
+      setErrorMsg("Veuillez importer votre CV obligatoire (PDF, JPG ou PNG).");
+      return;
+    }
+
+    if (!diplomaFile) {
+      setErrorMsg(
+        "Veuillez importer votre diplôme obligatoire (PDF, JPG ou PNG)."
+      );
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      const level = formData.germanLevel || "A1";
+      // Vérification d'unicité de l'adresse e-mail
+      const checkRes = await fetch("/api/consultations", {
+        cache: "no-store",
+      }).catch(() => null);
+
+      if (checkRes && checkRes.ok) {
+        const existingData = await checkRes.json();
+        const existingList: Array<Record<string, unknown>> = Array.isArray(
+          existingData.consultations
+        )
+          ? existingData.consultations
+          : [];
+
+        const emailAlreadyUsed = existingList.some(
+          (item) =>
+            String(item.email ?? "").trim().toLowerCase() === normalizedEmail
+        );
+
+        if (emailAlreadyUsed) {
+          throw new Error(
+            "Cette adresse e-mail a déjà été utilisée pour une demande de consultation."
+          );
+        }
+      }
+
+      const level = formData.germanLevel;
+      const course =
+        level === "debutant"
+          ? "Orientation Débutant (A0)"
+          : `Orientation Allemand ${level}`;
+
+      const payload = new FormData();
+      payload.append("candidateName", formData.fullName.trim());
+      payload.append("email", normalizedEmail);
+      payload.append("phone", formData.phone.trim());
+      payload.append("level", level);
+      payload.append("course", course);
+      payload.append("message", formData.message.trim());
+      payload.append("cv", cvFile);
+      payload.append("diploma", diplomaFile);
+
       const response = await fetch("/api/consultations", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          candidateName: formData.fullName.trim(),
-          email: formData.email.trim(),
-          phone: formData.phone.trim(),
-          level,
-          course:
-            level === "debutant"
-              ? "Orientation Débutant (A0)"
-              : `Orientation Allemand ${level}`,
-          message: formData.message.trim(),
-        }),
+        body: payload,
       });
 
       const data = await response.json();
+
+      if (response.status === 409) {
+        throw new Error(
+          data.error ||
+            "Cette adresse e-mail a déjà été utilisée pour une demande de consultation."
+        );
+      }
 
       if (!response.ok) {
         throw new Error(
@@ -89,6 +199,16 @@ export default function ConsultationPage() {
         germanLevel: "",
         message: "",
       });
+      clearCv();
+      clearDiploma();
+
+      setTimeout(() => {
+        successRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      }, 50);
+
       setTimeout(() => setIsSubmitted(false), 6000);
     } catch (err) {
       setErrorMsg(
@@ -233,13 +353,18 @@ export default function ConsultationPage() {
                       Réservez votre consultation
                     </h2>
                     <p className="mt-0.5 text-xs text-[#686158] sm:text-sm">
-                      Remplissez le formulaire, nous vous contacterons rapidement
+                      Tous les champs, CV et diplôme sont obligatoires (1 demande / e-mail)
                     </p>
                   </div>
                 </div>
 
                 {isSubmitted && (
-                  <div className="mb-5 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900">
+                  <div
+                    ref={successRef}
+                    tabIndex={-1}
+                    role="status"
+                    className="mb-5 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900 outline-none"
+                  >
                     <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
                     <span>
                       Votre demande de consultation a bien été envoyée ! Un
@@ -249,7 +374,10 @@ export default function ConsultationPage() {
                 )}
 
                 {errorMsg && (
-                  <div className="mb-5 rounded-xl border border-[#df171d]/25 bg-[#df171d]/5 p-4 text-sm text-[#bd1117]">
+                  <div
+                    role="alert"
+                    className="mb-5 rounded-xl border border-[#df171d]/25 bg-[#df171d]/5 p-4 text-sm font-medium text-[#bd1117]"
+                  >
                     {errorMsg}
                   </div>
                 )}
@@ -277,7 +405,7 @@ export default function ConsultationPage() {
                         required
                         value={formData.email}
                         onChange={handleChange}
-                        placeholder="Adresse e-mail *"
+                        placeholder="Adresse e-mail (unique) *"
                         className="w-full rounded-xl border border-[#e6d8c7] bg-[#fffdf8] py-3 pr-4 pl-10 text-sm text-[#211f1c] placeholder-[#9b9186] transition outline-none hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                       />
                     </div>
@@ -301,12 +429,13 @@ export default function ConsultationPage() {
                       <GraduationCap className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#686158]" />
                       <select
                         name="germanLevel"
+                        required
                         value={formData.germanLevel}
                         onChange={handleChange}
                         className="w-full appearance-none rounded-xl border border-[#e6d8c7] bg-[#fffdf8] py-3 pr-9 pl-10 text-sm text-[#211f1c] transition outline-none hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                       >
                         <option value="" disabled>
-                          Votre niveau d&apos;allemand
+                          Votre niveau d&apos;allemand *
                         </option>
                         <option value="debutant">Débutant (A0)</option>
                         <option value="A1">A1 - Élémentaire</option>
@@ -319,14 +448,139 @@ export default function ConsultationPage() {
                     </div>
                   </div>
 
+                  {/* UPLOAD CV & DIPLÔME OBLIGATOIRES */}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="cvUpload"
+                        className="flex cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-dashed border-[#d6c4b0] bg-[#fbf7f0] px-3.5 py-3 text-sm transition hover:border-[#df171d] hover:bg-[#f8eee1]"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#fffdf8] text-[#df171d] shadow-2xs">
+                            {cvFile ? (
+                              <FileText className="h-4 w-4" />
+                            ) : (
+                              <Upload className="h-4 w-4" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-[#211f1c]">
+                              {cvFile ? cvFile.name : "Importer votre CV *"}
+                            </p>
+                            <p className="truncate text-[11px] text-[#686158]">
+                              {cvFile
+                                ? `${(cvFile.size / 1024 / 1024).toFixed(2)} Mo`
+                                : "PDF, JPG, PNG · max 5 Mo"}
+                            </p>
+                          </div>
+                        </div>
+
+                        {cvFile ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              clearCv();
+                            }}
+                            aria-label="Supprimer le CV"
+                            className="rounded-full p-1 text-[#686158] hover:bg-[#e6d8c7] hover:text-[#df171d]"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        ) : (
+                          <span className="shrink-0 rounded-md border border-[#df171d] bg-[#fffdf8] px-2.5 py-1 text-[11px] font-bold text-[#df171d]">
+                            CV
+                          </span>
+                        )}
+                      </label>
+                      <input
+                        ref={cvInputRef}
+                        id="cvUpload"
+                        name="cv"
+                        type="file"
+                        required
+                        accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                        onChange={(e) =>
+                          validateAndSetFile(e, "CV", setCvFile, cvInputRef)
+                        }
+                        className="sr-only"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="diplomaUpload"
+                        className="flex cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-dashed border-[#d6c4b0] bg-[#fbf7f0] px-3.5 py-3 text-sm transition hover:border-[#df171d] hover:bg-[#f8eee1]"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#fffdf8] text-[#df171d] shadow-2xs">
+                            {diplomaFile ? (
+                              <FileText className="h-4 w-4" />
+                            ) : (
+                              <Upload className="h-4 w-4" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-[#211f1c]">
+                              {diplomaFile
+                                ? diplomaFile.name
+                                : "Importer votre diplôme *"}
+                            </p>
+                            <p className="truncate text-[11px] text-[#686158]">
+                              {diplomaFile
+                                ? `${(diplomaFile.size / 1024 / 1024).toFixed(2)} Mo`
+                                : "PDF, JPG, PNG · max 5 Mo"}
+                            </p>
+                          </div>
+                        </div>
+
+                        {diplomaFile ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              clearDiploma();
+                            }}
+                            aria-label="Supprimer le diplôme"
+                            className="rounded-full p-1 text-[#686158] hover:bg-[#e6d8c7] hover:text-[#df171d]"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        ) : (
+                          <span className="shrink-0 rounded-md border border-[#df171d] bg-[#fffdf8] px-2.5 py-1 text-[11px] font-bold text-[#df171d]">
+                            Diplôme
+                          </span>
+                        )}
+                      </label>
+                      <input
+                        ref={diplomaInputRef}
+                        id="diplomaUpload"
+                        name="diploma"
+                        type="file"
+                        required
+                        accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                        onChange={(e) =>
+                          validateAndSetFile(
+                            e,
+                            "diplôme",
+                            setDiplomaFile,
+                            diplomaInputRef
+                          )
+                        }
+                        className="sr-only"
+                      />
+                    </div>
+                  </div>
+
                   <div className="relative">
                     <MessageSquare className="pointer-events-none absolute top-3.5 left-3.5 h-4 w-4 text-[#686158]" />
                     <textarea
                       name="message"
                       rows={3}
+                      required
                       value={formData.message}
                       onChange={handleChange}
-                      placeholder="Votre message (facultatif)"
+                      placeholder="Votre message *"
                       className="w-full resize-none rounded-xl border border-[#e6d8c7] bg-[#fffdf8] py-3 pr-4 pl-10 text-sm text-[#211f1c] placeholder-[#9b9186] transition outline-none hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                     />
                   </div>

@@ -3,9 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Bell,
   CalendarClock,
-  ChevronDown,
   FileText,
   FolderOpen,
   Loader2,
@@ -44,6 +42,7 @@ type Registration = {
   level: "A1" | "A2" | "B1" | "B2";
   format: string;
   date: string;
+  rawDate: string;
   status: RegistrationStatus;
 };
 
@@ -64,21 +63,6 @@ type ConsultationSummary = {
   timeLabel: string;
   status: ConsultationStatus;
 };
-
-const evolutionData = [
-  { month: "Jan", inscriptions: 35, demandes: 10 },
-  { month: "Fév", inscriptions: 44, demandes: 16 },
-  { month: "Mar", inscriptions: 53, demandes: 22 },
-  { month: "Avr", inscriptions: 65, demandes: 18 },
-  { month: "Mai", inscriptions: 83, demandes: 17 },
-  { month: "Juin", inscriptions: 101, demandes: 27 },
-  { month: "Juil", inscriptions: 109, demandes: 36 },
-  { month: "Août", inscriptions: 127, demandes: 33 },
-  { month: "Sep", inscriptions: 153, demandes: 47 },
-  { month: "Oct", inscriptions: 181, demandes: 47 },
-  { month: "Nov", inscriptions: 153, demandes: 41 },
-  { month: "Déc", inscriptions: 134, demandes: 35 },
-];
 
 function getInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -108,6 +92,25 @@ function normalizeConsultationStatus(raw: unknown): ConsultationStatus {
     return raw;
   }
   return "En attente";
+}
+
+function toDayKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function parseRegistrationDayKey(rawValue: string): string | null {
+  if (!rawValue) return null;
+  const isoMatch = rawValue.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoMatch) return isoMatch[1];
+
+  const parsed = new Date(rawValue);
+  if (!Number.isNaN(parsed.getTime())) {
+    return toDayKey(parsed);
+  }
+  return null;
 }
 
 export default function AdminDashboardPage() {
@@ -152,7 +155,10 @@ export default function AdminDashboardPage() {
                 course,
                 level: extractLevel(course, row.level),
                 format: String(row.format ?? "Présentiel"),
-                date: String(row.date ?? row.date_label ?? ""),
+                date: String(row.date_label ?? row.date ?? ""),
+                rawDate: String(
+                  row.created_at ?? row.date ?? row.date_label ?? ""
+                ),
                 status,
               };
             })
@@ -213,6 +219,51 @@ export default function AdminDashboardPage() {
 
     loadDashboardData();
   }, []);
+
+  const evolutionByDay = useMemo(() => {
+    const daysCount = 14;
+    const now = new Date();
+    const buckets: Array<{
+      key: string;
+      day: string;
+      inscriptions: number;
+      demandes: number;
+    }> = [];
+
+    for (let offset = daysCount - 1; offset >= 0; offset -= 1) {
+      const date = new Date(now);
+      date.setDate(now.getDate() - offset);
+      const label = date.toLocaleDateString("fr-FR", {
+        day: "2-digit",
+        month: "short",
+      });
+      buckets.push({
+        key: toDayKey(date),
+        day: label,
+        inscriptions: 0,
+        demandes: 0,
+      });
+    }
+
+    const bucketMap = new Map(buckets.map((b) => [b.key, b]));
+
+    registrations.forEach((reg) => {
+      const dayKey = parseRegistrationDayKey(reg.rawDate);
+      if (!dayKey) return;
+      const target = bucketMap.get(dayKey);
+      if (!target) return;
+      target.inscriptions += 1;
+      if (reg.status === "En attente") {
+        target.demandes += 1;
+      }
+    });
+
+    return buckets.map(({ day, inscriptions, demandes }) => ({
+      day,
+      inscriptions,
+      demandes,
+    }));
+  }, [registrations]);
 
   const statistics = useMemo(() => {
     const pendingCount = registrations.filter(
@@ -347,28 +398,6 @@ export default function AdminDashboardPage() {
               className="h-12 w-full rounded-xl border border-[#e4d1bb] bg-[#fffaf4] pl-11 pr-4 text-sm outline-none focus:border-[#e9151d] focus:ring-4 focus:ring-[#e9151d]/10"
             />
           </label>
-
-          <Link
-            href="/admin/registrations"
-            className="relative flex h-12 w-12 items-center justify-center rounded-xl border border-[#e4d1bb] bg-[#fffaf4]"
-            aria-label="Notifications"
-          >
-            <Bell size={21} />
-            <span className="absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#e9151d] px-1 text-xs font-bold text-white">
-              {registrations.filter((r) => r.status === "En attente").length}
-            </span>
-          </Link>
-
-          <button
-            type="button"
-            className="flex h-12 items-center gap-3 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5eadc] text-sm font-bold">
-              AT
-            </span>
-            <span className="hidden text-sm font-bold sm:block">Admin TCA</span>
-            <ChevronDown size={16} />
-          </button>
         </div>
       </header>
 
@@ -415,7 +444,7 @@ export default function AdminDashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 className="flex items-center gap-3 text-xl font-extrabold">
               <TrendingUp size={22} className="text-[#e9151d]" />
-              Évolution des inscriptions
+              Évolution des inscriptions (par jour)
             </h2>
             <div className="flex items-center gap-4 text-xs text-[#686158]">
               <span className="flex items-center gap-2">
@@ -432,7 +461,7 @@ export default function AdminDashboardPage() {
           <div className="mt-5 h-[275px]">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
-                data={evolutionData}
+                data={evolutionByDay}
                 margin={{ top: 10, right: 10, bottom: 0, left: -20 }}
               >
                 <CartesianGrid
@@ -441,17 +470,19 @@ export default function AdminDashboardPage() {
                   strokeDasharray="3 3"
                 />
                 <XAxis
-                  dataKey="month"
+                  dataKey="day"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fill: "#686158", fontSize: 12 }}
+                  tick={{ fill: "#686158", fontSize: 11 }}
                 />
                 <YAxis
+                  allowDecimals={false}
                   axisLine={false}
                   tickLine={false}
                   tick={{ fill: "#686158", fontSize: 12 }}
                 />
                 <Tooltip
+                  cursor={{ stroke: "#d4cbc2", strokeWidth: 1 }}
                   contentStyle={{
                     background: "#fffaf4",
                     border: "1px solid #e4d1bb",
@@ -459,12 +490,14 @@ export default function AdminDashboardPage() {
                   }}
                 />
                 <Bar
+                  name="inscriptions"
                   dataKey="inscriptions"
                   fill="#e9151d"
                   radius={[5, 5, 0, 0]}
-                  maxBarSize={42}
+                  maxBarSize={36}
                 />
                 <Line
+                  name="demandes"
                   type="monotone"
                   dataKey="demandes"
                   stroke="#f4b335"

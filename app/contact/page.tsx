@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -58,6 +58,7 @@ export default function ContactPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const successRef = useRef<HTMLDivElement>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -90,6 +91,13 @@ export default function ContactPage() {
 
       setIsSubmitted(true);
       form.reset();
+
+      setTimeout(() => {
+        successRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      }, 50);
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -249,7 +257,12 @@ export default function ContactPage() {
               </p>
 
               {isSubmitted && (
-                <div className="mt-7 flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-green-700">
+                <div
+                  ref={successRef}
+                  tabIndex={-1}
+                  role="status"
+                  className="mt-7 flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-green-700 outline-none"
+                >
                   <CheckCircle2 className="mt-0.5 shrink-0" size={21} />
 
                   <div>
@@ -386,7 +399,7 @@ export default function ContactPage() {
                   <span>
                     J’accepte la{" "}
                     <Link
-                      href="/privacy"
+                      href="/politique-de-confidentialite"
                       className="font-medium text-[#df171d] underline"
                     >
                       politique de confidentialité

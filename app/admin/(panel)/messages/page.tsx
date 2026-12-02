@@ -5,10 +5,8 @@ import type { ReactNode } from "react";
 import {
   CalendarDays,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Download,
   Eye,
   Loader2,
   Mail,
@@ -19,11 +17,8 @@ import {
   Phone,
   Search,
   Trash2,
-  Users,
   X,
 } from "lucide-react";
-
-type Source = "Contact" | "Préparation dossier";
 
 type MessageItem = {
   id: string;
@@ -34,9 +29,9 @@ type MessageItem = {
   subject: string;
   preview: string;
   content: string;
-  source: Source;
   date: string;
   dateLong: string;
+  timestamp: number | null;
   unread: boolean;
 };
 
@@ -53,28 +48,32 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function normalizeSource(raw: unknown): Source {
-  if (raw === "Préparation dossier") return "Préparation dossier";
-  return "Contact";
+function parseTimestamp(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return raw;
+  }
+  if (typeof raw === "string" && raw.trim()) {
+    const parsed = Date.parse(raw);
+    if (!Number.isNaN(parsed)) {
+      return parsed;
+    }
+  }
+  return null;
 }
 
 function mapRowToMessage(row: Record<string, unknown>): MessageItem {
-  const sender = String(
-    row.sender_name ?? row.sender ?? "Expéditeur"
-  ).trim();
+  const sender = String(row.sender_name ?? row.sender ?? "Expéditeur").trim();
   const content = String(row.content ?? "").trim();
-  const createdAt = row.created_at ?? row.createdAt;
+  const createdAt = row.created_at ?? row.createdAt ?? row.date;
+  const timestamp = parseTimestamp(createdAt);
 
   let formattedDate = "Aujourd’hui";
-  if (typeof createdAt === "string" && createdAt.trim()) {
-    const parsed = new Date(createdAt);
-    if (!Number.isNaN(parsed.getTime())) {
-      formattedDate = parsed.toLocaleDateString("fr-FR", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      });
-    }
+  if (timestamp !== null) {
+    formattedDate = new Date(timestamp).toLocaleDateString("fr-FR", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
   }
 
   const rawDate = String(row.date_label ?? row.date ?? "").trim();
@@ -90,9 +89,9 @@ function mapRowToMessage(row: Record<string, unknown>): MessageItem {
     preview:
       content.length > 58 ? `${content.slice(0, 58).trimEnd()}...` : content,
     content: content || "Aucun contenu renseigné.",
-    source: normalizeSource(row.source),
     date: rawDate || formattedDate,
     dateLong: rawDateLong || rawDate || formattedDate,
+    timestamp,
     unread: Boolean(row.unread),
   };
 }
@@ -104,8 +103,6 @@ export default function AdminMessagesPage() {
   const [mutatingId, setMutatingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<"Tous" | "Non lus" | "Lus">("Tous");
-  const [sourceFilter, setSourceFilter] = useState("Tous");
-  const [period, setPeriod] = useState("Toutes les périodes");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [actionId, setActionId] = useState<string | null>(null);
@@ -144,21 +141,25 @@ export default function AdminMessagesPage() {
 
   const filteredMessages = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return messages.filter((message) => {
-      const matchesSearch =
-        !query ||
-        message.sender.toLowerCase().includes(query) ||
-        message.subject.toLowerCase().includes(query) ||
-        message.content.toLowerCase().includes(query) ||
-        message.email.toLowerCase().includes(query);
-      const matchesTab =
-        tab === "Tous" ||
-        (tab === "Non lus" ? message.unread : !message.unread);
-      const matchesSource =
-        sourceFilter === "Tous" || message.source === sourceFilter;
-      return matchesSearch && matchesTab && matchesSource;
-    });
-  }, [messages, search, tab, sourceFilter, period]);
+    return messages
+      .filter((message) => {
+        const matchesSearch =
+          !query ||
+          message.sender.toLowerCase().includes(query) ||
+          message.subject.toLowerCase().includes(query) ||
+          message.content.toLowerCase().includes(query) ||
+          message.email.toLowerCase().includes(query);
+        const matchesTab =
+          tab === "Tous" ||
+          (tab === "Non lus" ? message.unread : !message.unread);
+        return matchesSearch && matchesTab;
+      })
+      .sort((a, b) => {
+        const aTime = a.timestamp ?? 0;
+        const bTime = b.timestamp ?? 0;
+        return bTime - aTime;
+      });
+  }, [messages, search, tab]);
 
   const selectedMessage =
     messages.find((item) => item.id === detailId) ?? null;
@@ -316,41 +317,11 @@ export default function AdminMessagesPage() {
     }
   }
 
-  function handleExportCsv() {
-    const headers = [
-      "Expéditeur",
-      "Email",
-      "Téléphone",
-      "Sujet",
-      "Source",
-      "Date",
-      "État",
-    ];
-    const rows = filteredMessages.map((m) =>
-      [
-        `"${m.sender}"`,
-        `"${m.email}"`,
-        `"${m.phone}"`,
-        `"${m.subject}"`,
-        `"${m.source}"`,
-        `"${m.dateLong}"`,
-        `"${m.unread ? "Non lu" : "Lu"}"`,
-      ].join(",")
-    );
-    const csv = [headers.join(","), ...rows].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", "messages-tca.csv");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }
-
   return (
-    <div className="min-h-screen bg-[#f4eee5] text-[#211f1c]">
+    <div
+      className="min-h-screen bg-[#f4eee5] text-[#211f1c]"
+      onClick={() => actionId && setActionId(null)}
+    >
       {/* ================= EN-TÊTE ================= */}
       <header className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
         <div>
@@ -375,17 +346,6 @@ export default function AdminMessagesPage() {
               className="h-12 w-full rounded-xl border border-[#e4d1bb] bg-[#fffaf4] pl-11 pr-4 text-sm outline-none focus:border-[#e9151d] focus:ring-4 focus:ring-[#e9151d]/10"
             />
           </label>
-
-          <button
-            type="button"
-            className="flex h-12 items-center gap-3 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5eadc] text-sm font-bold">
-              AT
-            </span>
-            <span className="hidden text-sm font-bold sm:block">Admin TCA</span>
-            <ChevronDown size={16} />
-          </button>
         </div>
       </header>
 
@@ -399,7 +359,7 @@ export default function AdminMessagesPage() {
       )}
 
       {/* ================= CARTES KPI ================= */}
-      <section className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+      <section className="grid gap-3 sm:grid-cols-3">
         <StatCard
           icon={Mail}
           label="Total des messages"
@@ -421,18 +381,11 @@ export default function AdminMessagesPage() {
           note="Messages déjà consultés"
           tone="green"
         />
-        <StatCard
-          icon={Users}
-          label="Sources actives"
-          value={loading ? "—" : "2"}
-          note="Contact & Préparation dossier"
-          tone="pink"
-        />
       </section>
 
       {/* ================= TABLEAU PRINCIPAL ================= */}
       <section className="mt-4 grid grid-cols-1 items-start gap-4">
-        <article className="min-w-0 overflow-hidden rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] shadow-[0_10px_30px_rgba(77,55,36,.06)]">
+        <article className="min-w-0 rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] shadow-[0_10px_30px_rgba(77,55,36,.06)]">
           {/* Onglets */}
           <div className="overflow-x-auto border-b border-[#e6d8c7] px-4">
             <div className="flex min-w-max gap-6">
@@ -461,35 +414,6 @@ export default function AdminMessagesPage() {
             </div>
           </div>
 
-          {/* Barre de filtres */}
-          <div className="flex flex-wrap items-center gap-2 border-y border-[#eadbc9] bg-[#f8eee1] px-4 py-3">
-            <FilterSelect
-              label="Source"
-              value={sourceFilter}
-              onChange={setSourceFilter}
-              options={["Tous", "Contact", "Préparation dossier"]}
-            />
-            <FilterSelect
-              label="Période"
-              value={period}
-              onChange={setPeriod}
-              options={[
-                "Toutes les périodes",
-                "Aujourd’hui",
-                "Cette semaine",
-                "Ce mois",
-              ]}
-            />
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="ml-auto flex h-11 items-center gap-2 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4 text-sm font-bold hover:border-[#e9151d]"
-            >
-              <Download size={17} />
-              Exporter
-            </button>
-          </div>
-
           <h2 className="px-4 pb-2 pt-3 text-base font-extrabold">
             Liste des messages ({filteredMessages.length})
           </h2>
@@ -501,8 +425,8 @@ export default function AdminMessagesPage() {
               <span>Chargement des messages...</span>
             </div>
           ) : (
-            <div className="overflow-x-auto px-2 pb-2">
-              <table className="w-full min-w-[1080px] table-fixed text-left text-sm xl:min-w-0">
+            <div className="overflow-x-clip px-2 pb-2">
+              <table className="w-full min-w-[980px] table-fixed text-left text-sm xl:min-w-0">
                 <thead className="bg-[#f2e6d7] text-[#51473f]">
                   <tr>
                     <th className="w-9 rounded-l-xl px-2 py-2.5">
@@ -511,11 +435,10 @@ export default function AdminMessagesPage() {
                         onChange={toggleAll}
                       />
                     </th>
-                    <th className="w-[18%] px-2 py-2.5">Expéditeur</th>
-                    <th className="w-[31%] px-2 py-2.5">Sujet &amp; Aperçu</th>
-                    <th className="w-[14%] px-2 py-2.5">Source</th>
-                    <th className="w-[14%] px-2 py-2.5">Date</th>
-                    <th className="w-[11%] px-2 py-2.5">État</th>
+                    <th className="w-[22%] px-2 py-2.5">Expéditeur</th>
+                    <th className="w-[38%] px-2 py-2.5">Sujet &amp; Aperçu</th>
+                    <th className="w-[16%] px-2 py-2.5">Date</th>
+                    <th className="w-[14%] px-2 py-2.5">État</th>
                     <th className="w-12 rounded-r-xl px-2 py-2.5 text-center">
                       Action
                     </th>
@@ -573,10 +496,6 @@ export default function AdminMessagesPage() {
                           </p>
                         </td>
 
-                        <td className="px-3 py-3">
-                          <SourceBadge source={message.source} />
-                        </td>
-
                         <td className="truncate px-3 py-3 text-xs">
                           {message.date}
                         </td>
@@ -609,10 +528,10 @@ export default function AdminMessagesPage() {
 
                           {actionId === message.id && (
                             <div
-                              className={`absolute right-8 z-30 w-48 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] p-1.5 text-left shadow-[0_14px_35px_rgba(37,31,27,.18)] ${
+                              className={`absolute right-2 z-30 w-44 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] p-1.5 text-left shadow-[0_14px_35px_rgba(37,31,27,.18)] ${
                                 index >= filteredMessages.length - 2
-                                  ? "bottom-10"
-                                  : "top-10"
+                                  ? "bottom-11"
+                                  : "top-11"
                               }`}
                             >
                               <ActionButton
@@ -723,13 +642,12 @@ function StatCard({
   label: string;
   value: string;
   note: string;
-  tone: "red" | "gold" | "green" | "pink";
+  tone: "red" | "gold" | "green";
 }) {
   const styles = {
     red: "bg-[#e9151d] text-white",
     gold: "bg-[#fbecd5] text-[#704419]",
     green: "bg-[#e4f3df] text-[#267329]",
-    pink: "bg-[#f7d8da] text-[#e9151d]",
   };
   return (
     <article className="flex min-h-28 items-center gap-4 rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_10px_28px_rgba(73,54,41,.07)]">
@@ -744,41 +662,6 @@ function StatCard({
         <p className="mt-2 text-xs text-[#685b51]">{note}</p>
       </div>
     </article>
-  );
-}
-
-function FilterSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: string[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="relative">
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-9 min-w-28 appearance-none rounded-lg border border-[#e4d1bb] bg-[#fffaf4] px-3 pr-8 text-xs font-bold outline-none focus:border-[#e9151d]"
-      >
-        <option value="Tous">{label}</option>
-        {options
-          .filter((option) => option !== "Tous")
-          .map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-      </select>
-      <ChevronDown
-        size={14}
-        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
-      />
-    </label>
   );
 }
 
@@ -802,20 +685,6 @@ function CheckBox({
     >
       {checked && <Check size={14} strokeWidth={3} />}
     </button>
-  );
-}
-
-function SourceBadge({ source }: { source: Source }) {
-  const style =
-    source === "Contact"
-      ? "bg-[#fde1df] text-[#bd1117]"
-      : "bg-[#fff1c9] text-[#946b00]";
-  return (
-    <span
-      className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${style}`}
-    >
-      {source}
-    </span>
   );
 }
 
@@ -911,7 +780,6 @@ function DetailsPanel({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="font-extrabold">{message.sender}</p>
-            <SourceBadge source={message.source} />
           </div>
           <p className="mt-1 text-xs text-[#686158]">{message.dateLong}</p>
         </div>

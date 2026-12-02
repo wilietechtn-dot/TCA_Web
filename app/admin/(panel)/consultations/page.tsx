@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
+  Award,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -12,6 +13,7 @@ import {
   Clock3,
   Download,
   Eye,
+  FileText,
   GraduationCap,
   Loader2,
   Mail,
@@ -48,6 +50,8 @@ interface ConsultationItem {
   time: string;
   message: string;
   status: ConsultationStatus;
+  cvUrl: string | null;
+  diplomaUrl: string | null;
 }
 
 const tabs: Array<{ key: "Toutes" | ConsultationStatus; label: string }> = [
@@ -65,7 +69,10 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function normalizeLevel(raw: unknown, course: string): "A1" | "A2" | "B1" | "B2" {
+function normalizeLevel(
+  raw: unknown,
+  course: string
+): "A1" | "A2" | "B1" | "B2" {
   const value = String(raw ?? course).toUpperCase();
   if (value.includes("B2")) return "B2";
   if (value.includes("B1")) return "B1";
@@ -85,11 +92,19 @@ function normalizeStatus(raw: unknown): ConsultationStatus {
   return "En attente";
 }
 
+function normalizeFileUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 function formatDateLabel(rawDate: unknown, createdAt: unknown): string {
   if (typeof rawDate === "string" && rawDate.trim()) {
     const isoMatch = rawDate.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (isoMatch) {
-      const parsed = new Date(`${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}T00:00:00`);
+      const parsed = new Date(
+        `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}T00:00:00`
+      );
       if (!Number.isNaN(parsed.getTime())) {
         return parsed.toLocaleDateString("fr-FR", {
           day: "numeric",
@@ -168,6 +183,10 @@ function mapRowToConsultation(row: Record<string, unknown>): ConsultationItem {
     ),
     message: String(row.message ?? "").trim() || "Aucun message renseigné.",
     status: normalizeStatus(row.status),
+    cvUrl: normalizeFileUrl(row.cv_url ?? row.cvUrl ?? row.cv),
+    diplomaUrl: normalizeFileUrl(
+      row.diploma_url ?? row.diplomaUrl ?? row.diploma
+    ),
   };
 }
 
@@ -463,6 +482,8 @@ export default function AdminConsultationsPage() {
       "Date",
       "Horaire",
       "Statut",
+      "CV",
+      "Diplôme",
     ];
     const rows = filteredConsultations.map((c) =>
       [
@@ -474,6 +495,8 @@ export default function AdminConsultationsPage() {
         `"${c.date}"`,
         `"${c.time}"`,
         `"${c.status}"`,
+        `"${c.cvUrl ?? ""}"`,
+        `"${c.diplomaUrl ?? ""}"`,
       ].join(",")
     );
     const csv = [headers.join(","), ...rows].join("\n");
@@ -525,17 +548,6 @@ export default function AdminConsultationsPage() {
               className="h-12 w-full rounded-xl border border-[#e4d1bb] bg-[#fffaf4] pl-11 pr-4 text-sm outline-none focus:border-[#e9151d] focus:ring-4 focus:ring-[#e9151d]/10"
             />
           </label>
-
-          <button
-            type="button"
-            className="flex h-12 items-center gap-3 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5eadc] text-sm font-bold">
-              AT
-            </span>
-            <span className="hidden text-sm font-bold sm:block">Admin TCA</span>
-            <ChevronDown size={16} />
-          </button>
 
           <button
             type="button"
@@ -715,9 +727,27 @@ export default function AdminConsultationsPage() {
                               {item.initials}
                             </span>
                             <div className="min-w-0">
-                              <p className="truncate font-bold">
-                                {item.candidateName}
-                              </p>
+                              <div className="flex items-center gap-1.5">
+                                <p className="truncate font-bold">
+                                  {item.candidateName}
+                                </p>
+                                {item.cvUrl && (
+                                  <span
+                                    title="CV disponible"
+                                    className="inline-flex shrink-0 items-center rounded bg-[#fffaf4]/90 px-1.5 py-0.5 text-[10px] font-bold text-[#df171d] ring-1 ring-[#e4d1bb]"
+                                  >
+                                    CV
+                                  </span>
+                                )}
+                                {item.diplomaUrl && (
+                                  <span
+                                    title="Diplôme disponible"
+                                    className="inline-flex shrink-0 items-center rounded bg-[#fffaf4]/90 px-1.5 py-0.5 text-[10px] font-bold text-[#815b00] ring-1 ring-[#e4d1bb]"
+                                  >
+                                    Diplôme
+                                  </span>
+                                )}
+                              </div>
                               <p className="truncate text-xs text-[#686158]">
                                 {item.email}
                               </p>
@@ -1115,6 +1145,57 @@ function DetailsPanel({
         <Detail icon={Mail} label="Email" value={item.email} />
         <Detail icon={MapPin} label="Ville" value={item.city} />
         <Detail icon={GraduationCap} label="Formation" value={item.course} />
+
+        {/* CV et Diplôme téléchargeables */}
+        <div className="rounded-xl border border-[#e4d1bb] bg-[#f8eee1] p-3.5">
+          <p className="text-xs font-bold text-[#211f1c]">
+            Pièces jointes du candidat
+          </p>
+
+          <div className="mt-2.5 space-y-2">
+            {item.cvUrl ? (
+              <a
+                href={item.cvUrl}
+                download={`CV-${item.candidateName.replace(/\s+/g, "-")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between rounded-lg border border-[#e4d1bb] bg-[#fffaf4] px-3 py-2 text-xs font-bold text-[#211f1c] transition hover:border-[#df171d] hover:text-[#df171d]"
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <FileText size={15} className="shrink-0 text-[#df171d]" />
+                  <span className="truncate">Télécharger le CV</span>
+                </span>
+                <Download size={15} className="shrink-0" />
+              </a>
+            ) : (
+              <div className="flex items-center gap-2 rounded-lg border border-dashed border-[#d8c5ae] bg-[#fffaf4]/60 px-3 py-2 text-xs text-[#81786f]">
+                <FileText size={15} className="shrink-0 opacity-60" />
+                <span>Aucun CV joint</span>
+              </div>
+            )}
+
+            {item.diplomaUrl ? (
+              <a
+                href={item.diplomaUrl}
+                download={`Diplome-${item.candidateName.replace(/\s+/g, "-")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between rounded-lg border border-[#e4d1bb] bg-[#fffaf4] px-3 py-2 text-xs font-bold text-[#211f1c] transition hover:border-[#df171d] hover:text-[#df171d]"
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <Award size={15} className="shrink-0 text-[#815b00]" />
+                  <span className="truncate">Télécharger le Diplôme</span>
+                </span>
+                <Download size={15} className="shrink-0" />
+              </a>
+            ) : (
+              <div className="flex items-center gap-2 rounded-lg border border-dashed border-[#d8c5ae] bg-[#fffaf4]/60 px-3 py-2 text-xs text-[#81786f]">
+                <Award size={15} className="shrink-0 opacity-60" />
+                <span>Aucun diplôme joint</span>
+              </div>
+            )}
+          </div>
+        </div>
 
         <div className="rounded-xl border border-[#e4d1bb] bg-[#f8eee1] p-3.5">
           <div className="flex items-center gap-2 text-xs font-bold text-[#211f1c]">

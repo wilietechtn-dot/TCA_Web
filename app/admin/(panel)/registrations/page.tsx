@@ -12,7 +12,6 @@ import {
   Clock3,
   Download,
   Eye,
-  Filter,
   GraduationCap,
   Loader2,
   Mail,
@@ -60,7 +59,6 @@ const tabs: Array<{ label: string; value: "Toutes" | Status }> = [
   { label: "En attente", value: "En attente" },
   { label: "Confirmées", value: "Confirmée" },
   { label: "À contacter", value: "À contacter" },
-  { label: "Annulées", value: "Annulée" },
 ];
 
 function getInitials(name: string) {
@@ -440,17 +438,6 @@ export default function AdminRegistrationsPage() {
 
           <button
             type="button"
-            className="flex h-12 items-center gap-3 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5eadc] text-sm font-bold">
-              AT
-            </span>
-            <span className="hidden text-sm font-bold sm:block">Admin TCA</span>
-            <ChevronDown size={16} />
-          </button>
-
-          <button
-            type="button"
             onClick={loadData}
             className="flex h-12 items-center gap-2 rounded-xl bg-[#df171d] px-5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(223,23,29,.2)] hover:bg-[#bd1117]"
           >
@@ -544,19 +531,6 @@ export default function AdminRegistrationsPage() {
               onChange={setFormat}
               options={["Tous", "Présentiel", "En ligne", "Hybride"]}
             />
-            <button
-              type="button"
-              onClick={() => {
-                setLevel("Tous");
-                setFormat("Tous");
-                setActiveTab("Toutes");
-                setSearch("");
-              }}
-              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e4d1bb] bg-[#fffaf4] hover:border-[#e9151d]"
-              title="Réinitialiser les filtres"
-            >
-              <Filter size={18} />
-            </button>
             <button
               type="button"
               onClick={handleExportCsv}
