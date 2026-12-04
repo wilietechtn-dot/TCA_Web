@@ -16,10 +16,12 @@ function getSupabase() {
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = getSupabase();
     const body = await req.json();
+    const eventId =
+      typeof body.eventId === "string" || typeof body.eventId === "number"
+        ? String(body.eventId).trim()
+        : "";
 
-    const eventId = Number(body.eventId);
     const fullName = String(body.fullName ?? "").trim();
     const email = String(body.email ?? "").trim();
     const phone = String(body.phone ?? "").trim();
@@ -33,22 +35,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { data: eventRow, error: eventErr } = await supabase
+    const supabase = getSupabase();
+    const { data: event, error: eventError } = await supabase
       .from("events")
-      .select("id, registered, capacity")
+      .select("id, registered")
       .eq("id", eventId)
-      .single();
+      .maybeSingle();
 
-    if (eventErr || !eventRow) {
+    if (eventError) {
+      throw eventError;
+    }
+
+    if (!event) {
       return NextResponse.json(
         { error: "Événement introuvable." },
         { status: 404 }
       );
     }
 
-    // Tente d'insérer dans event_registrations si la table existe
-    let createdRegistration: { id?: number } | null = null;
-    const { data: regData, error: regErr } = await supabase
+    const { data: registration, error: registrationError } = await supabase
       .from("event_registrations")
       .insert({
         event_id: eventId,
@@ -61,28 +66,33 @@ export async function POST(req: NextRequest) {
       .select("id")
       .single();
 
-    if (!regErr && regData) {
-      createdRegistration = regData;
+    if (registrationError) {
+      throw registrationError;
     }
 
-    // Incrémente le compteur registered sur l'événement
-    const nextRegistered = (Number(eventRow.registered) || 0) + 1;
-    await supabase
+    const nextRegistered = (Number(event.registered) || 0) + 1;
+    const { error: countError } = await supabase
       .from("events")
       .update({ registered: nextRegistered })
       .eq("id", eventId);
 
+    if (countError) {
+      console.error("Échec de la mise à jour du compteur", countError.code);
+    }
+
     return NextResponse.json(
       {
         success: true,
-        registration: createdRegistration ?? { id: Date.now() },
-        registered: nextRegistered,
+        registration,
+        registered: countError ? event.registered : nextRegistered,
       },
       { status: 201 }
     );
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Erreur lors de l'inscription.";
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch (error) {
+    console.error("Échec de l'inscription à l'événement", error);
+    return NextResponse.json(
+      { error: "Impossible d'enregistrer votre inscription." },
+      { status: 500 }
+    );
   }
 }

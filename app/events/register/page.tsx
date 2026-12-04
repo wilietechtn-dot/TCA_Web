@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/app/context/LanguageContext";
+
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -21,7 +23,7 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 
 type ApiEvent = {
-  id: number;
+  id: string | number;
   title?: string | null;
   date?: string | null;
   time?: string | null;
@@ -37,7 +39,7 @@ type ApiEvent = {
 };
 
 type EventOption = {
-  id: number;
+  id: string;
   title: string;
   date: string;
   time: string;
@@ -66,7 +68,7 @@ function getFallbackImage(category?: string | null): string {
 function mapEventOption(row: ApiEvent): EventOption {
   const rawImage = row.image_url || row.imageUrl;
   return {
-    id: row.id,
+    id: String(row.id),
     title: row.title ?? "Événement TCA",
     date: row.date || "Prochainement",
     time: row.time || "Horaire à confirmer",
@@ -81,12 +83,13 @@ function mapEventOption(row: ApiEvent): EventOption {
 }
 
 function EventRegistrationContent() {
+  const { tr } = useLanguage();
   const searchParams = useSearchParams();
-  const eventIdParam = Number(searchParams.get("eventId") || 0);
+  const eventIdParam = searchParams.get("eventId") ?? "";
 
   const [events, setEvents] = useState<EventOption[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(true);
-  const [selectedEventId, setSelectedEventId] = useState<number>(eventIdParam);
+  const [selectedEventId, setSelectedEventId] = useState(eventIdParam);
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -207,22 +210,21 @@ function EventRegistrationContent() {
               className="inline-flex items-center gap-2 text-sm font-semibold text-[#686158] transition hover:text-[#df171d]"
             >
               <ArrowLeft size={17} />
-              Retour aux événements
+              {tr("Retour aux événements")}
             </Link>
 
             <span className="inline-flex items-center gap-2 rounded-full border border-[#e6d8c7] bg-[#fffdf8] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#df171d]">
               <Sparkles size={14} />
-              Inscription en ligne
+              {tr("Inscription en ligne")}
             </span>
           </div>
 
           <div className="mb-10 max-w-2xl">
             <h1 className="font-serif text-4xl font-bold leading-tight md:text-5xl">
-              Réserver votre <span className="text-[#df171d]">place</span>
+              {tr("Réserver votre")} <span className="text-[#df171d]">{tr("place")}</span>
             </h1>
             <p className="mt-3 text-base leading-7 text-[#686158]">
-              Remplissez le formulaire ci-dessous pour confirmer votre
-              participation à l’événement sélectionné.
+              {tr("Remplissez le formulaire ci-dessous pour confirmer votre participation à l’événement sélectionné.")}
             </p>
           </div>
 
@@ -233,18 +235,17 @@ function EventRegistrationContent() {
               </div>
 
               <p className="mt-6 text-xs font-bold uppercase tracking-[0.14em] text-[#24723d]">
-                Inscription enregistrée • Réf. {confirmed.reference}
+                {tr("Inscription enregistrée • Réf.")} {confirmed.reference}
               </p>
               <h2 className="mt-2 font-serif text-3xl font-bold">
-                Merci {confirmed.fullName}, votre place est réservée !
+                {tr("Merci")} {confirmed.fullName}{tr(", votre place est réservée !")}
               </h2>
               <p className="mt-4 max-w-2xl text-sm leading-7 text-[#686158]">
-                Votre demande d’inscription pour{" "}
+                {tr("Votre demande d’inscription pour")}{" "}
                 <strong className="text-[#211f1c]">
                   {confirmed.eventTitle}
                 </strong>{" "}
-                a bien été prise en compte. Un récapitulatif pourra vous être
-                communiqué à l’adresse{" "}
+                {tr("a bien été prise en compte. Un récapitulatif pourra vous être communiqué à l’adresse")}{" "}
                 <strong className="text-[#211f1c]">{confirmed.email}</strong>.
               </p>
 
@@ -259,13 +260,13 @@ function EventRegistrationContent() {
                   }}
                   className="inline-flex items-center gap-2 rounded-lg bg-[#df171d] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#bd1117]"
                 >
-                  Inscrire une autre personne
+                  {tr("Inscrire une autre personne")}
                 </button>
                 <Link
                   href="/events"
                   className="inline-flex items-center gap-2 rounded-lg border border-[#df171d] bg-[#fffdf8] px-6 py-3.5 text-sm font-semibold text-[#df171d] transition hover:bg-[#f8e8e5]"
                 >
-                  Voir tous les événements
+                  {tr("Voir tous les événements")}
                   <ArrowRight size={17} />
                 </Link>
               </div>
@@ -278,51 +279,51 @@ function EventRegistrationContent() {
                 className="rounded-3xl border border-[#e6d8c7] bg-[#fffdf8] p-6 shadow-[0_20px_55px_rgba(71,53,35,0.08)] md:p-8"
               >
                 <h2 className="font-serif text-2xl font-bold">
-                  Informations du participant
+                  {tr("Informations du participant")}
                 </h2>
 
                 {errorMsg && (
                   <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-[#bd1117]">
-                    {errorMsg}
+                    {tr(errorMsg)}
                   </div>
                 )}
 
                 <div className="mt-6 grid gap-5 sm:grid-cols-2">
                   <div className="sm:col-span-2">
                     <span className="block text-sm font-bold text-[#211f1c]">
-                      Événement choisi
+                      {tr("Événement choisi")}
                     </span>
                     {loadingEvents ? (
                       <div className="mt-2 flex h-12 items-center gap-2 rounded-xl border border-[#e6d8c7] bg-[#fbf7f0] px-4 text-sm text-[#686158]">
                         <Loader2 size={16} className="animate-spin" />
-                        Chargement de l’événement...
+                        {tr("Chargement de l’événement...")}
                       </div>
                     ) : !selectedEvent ? (
                       <div className="mt-2 rounded-xl border border-[#e6d8c7] bg-[#fbf7f0] p-4 text-sm text-[#686158]">
-                        Aucun événement disponible pour le moment.
+                        {tr("Aucun événement disponible pour le moment.")}
                       </div>
                     ) : (
                       <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-[#efb5b7] bg-[#f8e8e5]/60 px-4 py-3">
                         <div className="min-w-0">
                           <p className="truncate text-sm font-extrabold text-[#211f1c]">
-                            {selectedEvent.title}
+                            {tr(selectedEvent.title)}
                           </p>
                           <p className="mt-0.5 truncate text-xs text-[#686158]">
-                            {selectedEvent.date} • {selectedEvent.place}
+                            {tr(selectedEvent.date)} • {tr(selectedEvent.place)}
                           </p>
                         </div>
                         <Link
                           href="/events"
                           className="shrink-0 text-xs font-bold text-[#df171d] underline-offset-2 hover:underline"
                         >
-                          Changer
+                          {tr("Changer")}
                         </Link>
                       </div>
                     )}
                   </div>
 
                   <label className="text-sm font-bold">
-                    Nom et prénom *
+                    {tr("Nom et prénom *")}
                     <div className="relative mt-2">
                       <User
                         size={17}
@@ -333,14 +334,14 @@ function EventRegistrationContent() {
                         required
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Ex. : Amira Ben Ali"
+                        placeholder={tr("Ex. : Amira Ben Ali")}
                         className="h-12 w-full rounded-xl border border-[#e6d8c7] bg-white pl-10 pr-4 text-sm font-normal outline-none focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                       />
                     </div>
                   </label>
 
                   <label className="text-sm font-bold">
-                    Téléphone *
+                    {tr("Téléphone *")}
                     <div className="relative mt-2">
                       <Phone
                         size={17}
@@ -351,14 +352,14 @@ function EventRegistrationContent() {
                         required
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder="Ex. : +216 20 000 000"
+                        placeholder={tr("Ex. : +216 20 000 000")}
                         className="h-12 w-full rounded-xl border border-[#e6d8c7] bg-white pl-10 pr-4 text-sm font-normal outline-none focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                       />
                     </div>
                   </label>
 
                   <label className="text-sm font-bold sm:col-span-2">
-                    Adresse e-mail *
+                    {tr("Adresse e-mail *")}
                     <div className="relative mt-2">
                       <Mail
                         size={17}
@@ -384,11 +385,11 @@ function EventRegistrationContent() {
                   {submitting ? (
                     <>
                       <Loader2 size={18} className="animate-spin" />
-                      Validation en cours...
+                      {tr("Validation en cours...")}
                     </>
                   ) : (
                     <>
-                      Confirmer mon inscription
+                      {tr("Confirmer mon inscription")}
                       <ArrowRight size={18} />
                     </>
                   )}
@@ -398,13 +399,13 @@ function EventRegistrationContent() {
               {/* RÉCAPITULATIF DE L'ÉVÉNEMENT */}
               <aside className="h-fit rounded-3xl border border-[#e6d8c7] bg-[#fffdf8] p-6 shadow-[0_20px_55px_rgba(71,53,35,0.08)] md:p-8">
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#df171d]">
-                  Récapitulatif
+                  {tr("Récapitulatif")}
                 </p>
 
                 {loadingEvents ? (
                   <div className="mt-6 flex items-center gap-2 text-sm text-[#686158]">
                     <Loader2 size={16} className="animate-spin text-[#df171d]" />
-                    Chargement...
+                    {tr("Chargement...")}
                   </div>
                 ) : selectedEvent ? (
                   <>
@@ -417,11 +418,11 @@ function EventRegistrationContent() {
                     </div>
 
                     <h2 className="mt-4 font-serif text-2xl font-bold">
-                      {selectedEvent.title}
+                      {tr(selectedEvent.title)}
                     </h2>
 
                     <div className="mt-3 inline-flex rounded-full border border-[#efb5b7] bg-[#f8e8e5] px-3.5 py-1 text-xs font-semibold text-[#df171d]">
-                      {selectedEvent.category} • {selectedEvent.price}
+                      {tr(selectedEvent.category)} • {tr(selectedEvent.price)}
                     </div>
 
                     <div className="mt-6 space-y-4 border-t border-[#eadbc9] pt-5 text-sm">
@@ -432,9 +433,9 @@ function EventRegistrationContent() {
                         />
                         <div>
                           <p className="text-xs font-semibold text-[#686158]">
-                            Date
+                            {tr("Date")}
                           </p>
-                          <p className="font-bold">{selectedEvent.date}</p>
+                          <p className="font-bold">{tr(selectedEvent.date)}</p>
                         </div>
                       </div>
 
@@ -445,9 +446,9 @@ function EventRegistrationContent() {
                         />
                         <div>
                           <p className="text-xs font-semibold text-[#686158]">
-                            Horaire
+                            {tr("Horaire")}
                           </p>
-                          <p className="font-bold">{selectedEvent.time}</p>
+                          <p className="font-bold">{tr(selectedEvent.time)}</p>
                         </div>
                       </div>
 
@@ -458,16 +459,16 @@ function EventRegistrationContent() {
                         />
                         <div>
                           <p className="text-xs font-semibold text-[#686158]">
-                            Lieu
+                            {tr("Lieu")}
                           </p>
-                          <p className="font-bold">{selectedEvent.place}</p>
+                          <p className="font-bold">{tr(selectedEvent.place)}</p>
                         </div>
                       </div>
                     </div>
                   </>
                 ) : (
                   <p className="mt-4 text-sm text-[#686158]">
-                    Aucun événement sélectionné.
+                    {tr("Aucun événement sélectionné.")}
                   </p>
                 )}
               </aside>
@@ -482,11 +483,12 @@ function EventRegistrationContent() {
 }
 
 export default function EventRegistrationPage() {
+  const { tr } = useLanguage();
   return (
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center bg-[#f6f1e9] text-sm font-semibold text-[#686158]">
-          Chargement de la page d’inscription...
+          {tr("Chargement de la page d’inscription...")}
         </div>
       }
     >

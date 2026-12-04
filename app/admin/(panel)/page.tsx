@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   CalendarClock,
+  CalendarDays,
   FileText,
   FolderOpen,
   Loader2,
   Mail,
-  MoreVertical,
   Search,
   TrendingUp,
   Users,
@@ -27,6 +27,16 @@ import {
   YAxis,
 } from "recharts";
 
+const LEVEL_COLORS = {
+  A1: "#e9151d",
+  A2: "#4a382e",
+  B1: "#f4b335",
+  B2: "#e4d1bb",
+  C1: "#7c3aed",
+} as const;
+
+type Level = keyof typeof LEVEL_COLORS;
+
 type RegistrationStatus = "Confirmée" | "En attente" | "À contacter";
 type ConsultationStatus =
   | "Confirmée"
@@ -39,7 +49,7 @@ type Registration = {
   name: string;
   initials: string;
   course: string;
-  level: "A1" | "A2" | "B1" | "B2";
+  level: Level;
   format: string;
   date: string;
   rawDate: string;
@@ -64,6 +74,16 @@ type ConsultationSummary = {
   status: ConsultationStatus;
 };
 
+type DashboardEvent = {
+  id: string | number;
+  title?: string | null;
+  date?: string | null;
+  category?: string | null;
+  status?: string | null;
+  registered?: number | null;
+  capacity?: number | null;
+};
+
 function getInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "CA";
@@ -71,15 +91,10 @@ function getInitials(name: string) {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function extractLevel(
-  course: string,
-  rawLevel?: unknown
-): "A1" | "A2" | "B1" | "B2" {
-  const candidate = String(rawLevel ?? course).toUpperCase();
-  if (candidate.includes("B2")) return "B2";
-  if (candidate.includes("B1")) return "B1";
-  if (candidate.includes("A2")) return "A2";
-  return "A1";
+function extractLevel(course: string, rawLevel?: unknown): Level {
+  const levelPattern = /\b(A[12]|B[12]|C1)\b/i;
+  const match = String(rawLevel ?? "").match(levelPattern) ?? course.match(levelPattern);
+  return (match?.[1].toUpperCase() as Level | undefined) ?? "A1";
 }
 
 function normalizeConsultationStatus(raw: unknown): ConsultationStatus {
@@ -120,7 +135,6 @@ export default function AdminDashboardPage() {
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [openedAction, setOpenedAction] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadDashboardData() {
@@ -304,40 +318,17 @@ export default function AdminDashboardPage() {
 
   const levelsData = useMemo(() => {
     const total = registrations.length;
-    const counts = { A1: 0, A2: 0, B1: 0, B2: 0 };
-    registrations.forEach((r) => {
-      counts[r.level] += 1;
-    });
+    const counts: Record<Level, number> = { A1: 0, A2: 0, B1: 0, B2: 0, C1: 0 };
+    for (const registration of registrations) {
+      counts[registration.level] += 1;
+    }
 
-    const pct = (val: number) =>
-      total === 0 ? 0 : Math.round((val / total) * 100);
-
-    return [
-      {
-        name: "A1",
-        value: counts.A1,
-        percentage: pct(counts.A1),
-        color: "#e9151d",
-      },
-      {
-        name: "A2",
-        value: counts.A2,
-        percentage: pct(counts.A2),
-        color: "#4a382e",
-      },
-      {
-        name: "B1",
-        value: counts.B1,
-        percentage: pct(counts.B1),
-        color: "#f4b335",
-      },
-      {
-        name: "B2",
-        value: counts.B2,
-        percentage: pct(counts.B2),
-        color: "#e4d1bb",
-      },
-    ];
+    return (Object.keys(LEVEL_COLORS) as Level[]).map((name) => ({
+      name,
+      value: counts[name],
+      percentage: total === 0 ? 0 : Math.round((counts[name] / total) * 100),
+      color: LEVEL_COLORS[name],
+    }));
   }, [registrations]);
 
   const visibleRegistrations = useMemo(() => {
@@ -347,29 +338,13 @@ export default function AdminDashboardPage() {
           (item) =>
             item.name.toLowerCase().includes(q) ||
             item.course.toLowerCase().includes(q) ||
+            item.level.toLowerCase() === q ||
             item.format.toLowerCase().includes(q)
         )
       : registrations;
 
     return list.slice(0, 6);
   }, [registrations, search]);
-
-  async function changeStatus(id: string, status: RegistrationStatus) {
-    const res = await fetch(`/api/registrations/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-
-    if (res.ok) {
-      setRegistrations((current) =>
-        current.map((registration) =>
-          registration.id === id ? { ...registration, status } : registration
-        )
-      );
-    }
-    setOpenedAction(null);
-  }
 
   return (
     <div className="min-h-screen bg-[#f4eee5] text-[#211f1c]">
@@ -612,17 +587,14 @@ export default function AdminDashboardPage() {
             </div>
           ) : (
             <div className="overflow-x-auto px-2 pb-2 pt-2">
-              <table className="w-full min-w-[850px] table-fixed text-left text-sm xl:min-w-0">
+              <table className="w-full min-w-[740px] table-fixed text-left text-sm xl:min-w-0">
                 <thead className="bg-[#f2e6d7] text-[#51473f]">
                   <tr>
-                    <th className="w-[24%] rounded-l-xl px-3 py-2.5">Nom</th>
-                    <th className="w-[20%] px-3 py-2.5">Formation</th>
-                    <th className="w-[14%] px-3 py-2.5">Format</th>
-                    <th className="w-[15%] px-3 py-2.5">Date</th>
-                    <th className="w-[17%] px-3 py-2.5">Statut</th>
-                    <th className="w-12 rounded-r-xl px-2 py-2.5 text-center">
-                      Action
-                    </th>
+                    <th className="w-[26%] rounded-l-xl px-3 py-2.5">Nom</th>
+                    <th className="w-[23%] px-3 py-2.5">Formation</th>
+                    <th className="w-[15%] px-3 py-2.5">Format</th>
+                    <th className="w-[16%] px-3 py-2.5">Date</th>
+                    <th className="w-[20%] rounded-r-xl px-3 py-2.5">Statut</th>
                   </tr>
                 </thead>
 
@@ -661,61 +633,6 @@ export default function AdminDashboardPage() {
                       <td className="px-3 py-3">
                         <StatusBadge status={registration.status} />
                       </td>
-                      <td className="relative px-2 py-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOpenedAction((current) =>
-                              current === registration.id
-                                ? null
-                                : registration.id
-                            )
-                          }
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#efe4d5]"
-                          aria-label={`Modifier le statut de ${registration.name}`}
-                          aria-expanded={openedAction === registration.id}
-                        >
-                          <MoreVertical size={19} />
-                        </button>
-
-                        {openedAction === registration.id && (
-                          <div
-                            className={`absolute right-5 z-30 w-48 overflow-hidden rounded-xl border border-[#e4d1bb] bg-[#fffaf4] p-1.5 text-left shadow-[0_14px_35px_rgba(37,31,27,.18)] ${
-                              index >= visibleRegistrations.length - 2
-                                ? "bottom-11"
-                                : "top-11"
-                            }`}
-                          >
-                            <p className="px-3 pb-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#8b8178]">
-                              Modifier le statut
-                            </p>
-                            <StatusAction
-                              label="Confirmée"
-                              color="bg-[#29944f]"
-                              active={registration.status === "Confirmée"}
-                              onClick={() =>
-                                changeStatus(registration.id, "Confirmée")
-                              }
-                            />
-                            <StatusAction
-                              label="En attente"
-                              color="bg-[#e7aa18]"
-                              active={registration.status === "En attente"}
-                              onClick={() =>
-                                changeStatus(registration.id, "En attente")
-                              }
-                            />
-                            <StatusAction
-                              label="À contacter"
-                              color="bg-[#df171d]"
-                              active={registration.status === "À contacter"}
-                              onClick={() =>
-                                changeStatus(registration.id, "À contacter")
-                              }
-                            />
-                          </div>
-                        )}
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -731,6 +648,8 @@ export default function AdminDashboardPage() {
         </article>
 
         <div className="space-y-4">
+          <EventsOverview />
+
           <article className="rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_10px_30px_rgba(77,55,36,.06)]">
             <div className="flex items-center justify-between gap-3">
               <h2 className="flex items-center gap-3 text-xl font-extrabold">
@@ -822,6 +741,81 @@ export default function AdminDashboardPage() {
   );
 }
 
+function EventsOverview() {
+  const [events, setEvents] = useState<DashboardEvent[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadEvents() {
+      try {
+        const response = await fetch("/api/events", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (!Array.isArray(data.events)) throw new Error();
+        if (!controller.signal.aborted) setEvents(data.events);
+      } catch {
+        if (!controller.signal.aborted) setLoadError(true);
+      }
+    }
+
+    void loadEvents();
+    return () => controller.abort();
+  }, []);
+
+  return (
+    <article className="rounded-2xl border border-[#e4d1bb] bg-[#fffaf4] p-5 shadow-[0_10px_30px_rgba(77,55,36,.06)]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-center gap-3 text-xl font-extrabold">
+          <CalendarDays size={22} className="text-[#e9151d]" />
+          Événements
+        </h2>
+        <Link
+          href="/admin/events"
+          className="rounded-lg border border-[#df171d] px-4 py-2 text-xs font-bold text-[#df171d] transition hover:bg-[#df171d] hover:text-white"
+        >
+          Gérer les événements
+        </Link>
+      </div>
+
+      {loadError && (
+        <p role="alert" className="mt-4 text-sm text-[#bd1117]">
+          Impossible de charger les événements.
+        </p>
+      )}
+      {!events && !loadError && (
+        <p role="status" className="mt-4 text-sm text-[#686158]">Chargement des événements…</p>
+      )}
+      {events?.length === 0 && (
+        <p className="mt-4 text-sm text-[#686158]">Aucun événement enregistré.</p>
+      )}
+      {events && events.length > 0 && (
+        <ul className="mt-4 max-h-80 divide-y divide-[#eadbc9] overflow-y-auto">
+          {events.map((event) => (
+            <li key={event.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+              <div className="min-w-0">
+                <p className="break-words text-sm font-bold">{event.title || "Événement"}</p>
+                <p className="mt-0.5 text-xs text-[#686158]">
+                  {[event.date, event.category, event.status].filter(Boolean).join(" · ")}
+                </p>
+              </div>
+              <p className="shrink-0 text-xs font-bold text-[#51473f]">
+                {event.registered ?? 0}
+                {event.capacity && event.capacity > 0 ? ` / ${event.capacity}` : ""}
+                {" inscrits"}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+
 function StatusBadge({ status }: { status: RegistrationStatus }) {
   const style =
     status === "Confirmée"
@@ -880,32 +874,6 @@ function getAvatarColor(status: RegistrationStatus) {
   if (status === "Confirmée") return "bg-[#cfe9d4] text-[#24723d]";
   if (status === "En attente") return "bg-[#f7dfa3] text-[#815b00]";
   return "bg-[#f4c9c5] text-[#a91218]";
-}
-
-function StatusAction({
-  label,
-  color,
-  active,
-  onClick,
-}: {
-  label: RegistrationStatus;
-  color: string;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-bold transition ${
-        active ? "bg-[#eadbc9]" : "hover:bg-[#f8eee1]"
-      }`}
-    >
-      <span className={`h-2.5 w-2.5 rounded-full ${color}`} />
-      {label}
-      {active && <span className="ml-auto text-[#df171d]">✓</span>}
-    </button>
-  );
 }
 
 function DossierBadge({ status }: { status: string }) {

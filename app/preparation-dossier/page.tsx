@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/app/context/LanguageContext";
+
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
@@ -61,9 +63,10 @@ function Field({
   label,
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+  const { tr } = useLanguage();
   return (
     <label className="space-y-2 text-sm font-semibold text-[#211f1c]">
-      <span>{label}</span>
+      <span>{tr(label)}</span>
       <input
         {...props}
         className="w-full rounded-xl border border-[#e6d8c7] bg-[#fffdf8] px-4 py-3 font-normal outline-none transition placeholder:text-[#9b9186] hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
@@ -83,9 +86,10 @@ function SelectField({
   onChange: (value: string) => void;
   children: React.ReactNode;
 }) {
+  const { tr } = useLanguage();
   return (
     <label className="space-y-2 text-sm font-semibold text-[#211f1c]">
-      <span>{label}</span>
+      <span>{tr(label)}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -112,6 +116,7 @@ function UploadBox({
   required?: boolean;
   multiple?: boolean;
 }) {
+  const { tr } = useLanguage();
   return (
     <label className="group flex min-h-44 cursor-pointer flex-col justify-between rounded-2xl border border-dashed border-[#d9cbbb] bg-[#fffdf8] p-5 transition hover:border-[#df171d] hover:bg-[#fff9f3]">
       <input
@@ -128,11 +133,11 @@ function UploadBox({
       <div>
         <FileText className="mb-4 text-[#df171d]" size={30} />
         <h4 className="font-serif text-lg font-bold">
-          {title} {required && <span className="text-[#df171d]">*</span>}
+          {tr(title)} {required && <span className="text-[#df171d]">*</span>}
         </h4>
-        <p className="mt-2 text-sm text-[#686158]">{hint}</p>
+        <p className="mt-2 text-sm text-[#686158]">{tr(hint)}</p>
         <p className="mt-1 text-xs text-[#8f867d]">
-          PDF, JPG ou PNG • 10 Mo maximum
+          {tr("PDF, JPG ou PNG • 10 Mo maximum")}
         </p>
         {files.length > 0 && (
           <ul className="mt-3 space-y-1 text-xs font-semibold text-[#24723d]">
@@ -147,14 +152,15 @@ function UploadBox({
       <span className="mt-4 inline-flex w-fit items-center gap-2 rounded-lg border border-[#df171d] px-4 py-2 text-sm font-semibold text-[#df171d] group-hover:bg-[#df171d] group-hover:text-white">
         <Upload size={16} />{" "}
         {files.length > 0
-          ? "Modifier"
-          : `Choisir ${multiple ? "des fichiers" : "un fichier"}`}
+          ? tr("Modifier")
+          : tr(multiple ? "Choisir des fichiers" : "Choisir un fichier")}
       </span>
     </label>
   );
 }
 
 export default function PreparationDossierPage() {
+  const { tr } = useLanguage();
   const [step, setStep] = useState(1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [checkingEmail, setCheckingEmail] = useState(false);
@@ -191,9 +197,7 @@ export default function PreparationDossierPage() {
         return prev.filter((item) => item !== label);
       }
       if (prev.length >= MAX_PROJECTS) {
-        setErrorMsg(
-          `Vous pouvez sélectionner jusqu’à ${MAX_PROJECTS} choix maximum.`
-        );
+        setErrorMsg("Vous pouvez sélectionner jusqu’à {max} choix maximum.");
         return prev;
       }
       return [...prev, label];
@@ -274,9 +278,7 @@ export default function PreparationDossierPage() {
       }
 
       if (selectedProjects.length > MAX_PROJECTS) {
-        setErrorMsg(
-          `Vous pouvez sélectionner jusqu’à ${MAX_PROJECTS} choix maximum.`
-        );
+        setErrorMsg("Vous pouvez sélectionner jusqu’à {max} choix maximum.");
         return;
       }
 
@@ -388,7 +390,7 @@ export default function PreparationDossierPage() {
     }
   }
 
-  const projectSummary = selectedProjects.join(", ");
+  const projectSummary = selectedProjects.map((project) => tr(project)).join(", ");
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#f6f1e9] text-[#211f1c]">
@@ -402,30 +404,26 @@ export default function PreparationDossierPage() {
             <div className="absolute left-20 top-24 h-80 w-80 rounded-full border border-[#e7aa18]/20" />
             <div className="relative max-w-xl">
               <h1 className="font-serif text-5xl font-bold leading-[1.08] md:text-6xl">
-                Préparez <span className="text-[#df171d]">votre dossier</span>
+                {tr("Préparez")} <span className="text-[#df171d]">{tr("votre dossier")}</span>
                 <br />
-                pour l’Allemagne
+                {tr("pour l’Allemagne")}
               </h1>
               <p className="mt-6 max-w-lg text-lg leading-8 text-[#686158]">
-                Déposez vos informations et votre passeport. Notre équipe vous
-                accompagne dans la préparation et la vérification de votre
-                dossier.
+                {tr("Déposez vos informations et votre passeport. Notre équipe vous accompagne dans la préparation et la vérification de votre dossier.")}
               </p>
               <div className="mt-7 flex flex-wrap gap-6 text-sm font-semibold">
                 <span className="flex items-center gap-2">
-                  <LockKeyhole className="text-[#df171d]" size={20} /> Données
-                  confidentielles
+                  <LockKeyhole className="text-[#df171d]" size={20} /> {tr("Données confidentielles")}
                 </span>
                 <span className="flex items-center gap-2">
-                  <UserRound className="text-[#e7aa18]" size={20} /> Suivi
-                  personnalisé
+                  <UserRound className="text-[#e7aa18]" size={20} /> {tr("Suivi personnalisé")}
                 </span>
               </div>
               <Link
                 href="#formulaire"
                 className="mt-8 inline-flex items-center gap-3 rounded-xl bg-[#df171d] px-6 py-3.5 font-bold text-white shadow-lg shadow-[#df171d]/15 transition hover:bg-[#bd1117]"
               >
-                Commencer ma demande <ArrowRight size={19} />
+                {tr("Commencer ma demande")} <ArrowRight size={19} />
               </Link>
             </div>
           </div>
@@ -433,7 +431,7 @@ export default function PreparationDossierPage() {
           <div className="relative min-h-[460px] overflow-hidden rounded-bl-[90px] lg:min-h-[520px]">
             <Image
               src="/images/preparation-dossier-hero.png"
-              alt="Conseillère TCA préparant un dossier avec un étudiant"
+              alt={tr("Conseillère TCA préparant un dossier avec un étudiant")}
               fill
               priority
               className="object-cover"
@@ -461,9 +459,9 @@ export default function PreparationDossierPage() {
                       <Icon size={19} />
                     </span>
                     <div>
-                      <h3 className="font-serif text-lg font-bold">{title}</h3>
+                      <h3 className="font-serif text-lg font-bold">{tr(title)}</h3>
                       <p className="mt-1 text-xs leading-5 text-[#686158]">
-                        {text}
+                        {tr(text)}
                       </p>
                     </div>
                   </div>
@@ -518,7 +516,7 @@ export default function PreparationDossierPage() {
                         : "text-[#686158]"
                     }`}
                   >
-                    {number}. {label}
+                    {number}. {tr(label)}
                   </span>
                 </div>
               );
@@ -530,19 +528,17 @@ export default function PreparationDossierPage() {
           <div className="mx-auto mt-8 max-w-3xl rounded-3xl border border-green-200 bg-green-50 p-10 text-center shadow-sm">
             <CheckCircle2 size={60} className="mx-auto text-green-600" />
             <h2 className="mt-6 font-serif text-3xl font-bold text-green-800">
-              Votre dossier a bien été envoyé !
+              {tr("Votre dossier a bien été envoyé !")}
             </h2>
             <p className="mx-auto mt-4 max-w-xl leading-7 text-green-700">
-              Merci <span className="font-semibold">{fullName}</span>. Votre
-              demande pour{" "}
-              <span className="font-semibold">{projectSummary}</span> a bien été
-              enregistrée. Un conseiller TCA vous contactera sous 24 à 48 heures.
+              {tr("Merci")} <span className="font-semibold">{fullName}</span>{tr(". Votre demande pour")}{" "}
+              <span className="font-semibold">{projectSummary}</span> {tr("a bien été enregistrée. Un conseiller TCA vous contactera sous 24 à 48 heures.")}
             </p>
             <Link
               href="/"
               className="mt-8 inline-flex items-center gap-2 rounded-xl bg-[#df171d] px-7 py-3.5 font-bold text-white transition hover:bg-[#bd1117]"
             >
-              Retour à l’accueil <ArrowRight size={18} />
+              {tr("Retour à l’accueil")} <ArrowRight size={18} />
             </Link>
           </div>
         ) : (
@@ -556,13 +552,13 @@ export default function PreparationDossierPage() {
                   {step}. {steps[step - 1]}
                 </h2>
                 <span className="text-sm font-semibold text-[#686158]">
-                  Étape {step} sur 4
+                  {tr("Étape")} {step} {tr("sur 4")}
                 </span>
               </div>
 
               {errorMsg && (
                 <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-[#bd1117]">
-                  {errorMsg}
+                  {tr(errorMsg, { max: MAX_PROJECTS })}
                 </div>
               )}
 
@@ -570,44 +566,44 @@ export default function PreparationDossierPage() {
               {step === 1 && (
                 <section>
                   <h3 className="mb-5 font-serif text-xl font-bold">
-                    Informations du candidat
+                    {tr("Informations du candidat")}
                   </h3>
                   <div className="grid gap-5 md:grid-cols-2">
                     <Field
-                      label="Nom et prénom"
-                      placeholder="Entrez votre nom et prénom"
+                      label={tr("Nom et prénom")}
+                      placeholder={tr("Entrez votre nom et prénom")}
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                     />
                     <Field
-                      label="Date de naissance"
+                      label={tr("Date de naissance")}
                       type="date"
                       value={birthDate}
                       onChange={(e) => setBirthDate(e.target.value)}
                     />
                     <Field
-                      label="Adresse e-mail (unique)"
+                      label={tr("Adresse e-mail (unique)")}
                       type="email"
                       placeholder="exemple@email.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                     />
                     <Field
-                      label="Téléphone"
+                      label={tr("Téléphone")}
                       type="tel"
                       placeholder="+216 XX XXX XXX"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                     />
                     <Field
-                      label="Adresse"
-                      placeholder="Entrez votre adresse complète"
+                      label={tr("Adresse")}
+                      placeholder={tr("Entrez votre adresse complète")}
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
                     />
                     <Field
-                      label="Nationalité"
-                      placeholder="Ex. Tunisienne"
+                      label={tr("Nationalité")}
+                      placeholder={tr("Ex. Tunisienne")}
                       value={nationality}
                       onChange={(e) => setNationality(e.target.value)}
                     />
@@ -621,11 +617,10 @@ export default function PreparationDossierPage() {
                   <div>
                     <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
                       <h3 className="font-serif text-xl font-bold">
-                        Votre projet en Allemagne
+                        {tr("Votre projet en Allemagne")}
                       </h3>
                       <span className="text-xs font-semibold text-[#686158]">
-                        {selectedProjects.length} / {MAX_PROJECTS} choix
-                        sélectionnés (1 à 3 choix possibles)
+                        {selectedProjects.length} / {MAX_PROJECTS} {tr("choix sélectionnés (1 à 3 choix possibles)")}
                       </span>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -643,7 +638,7 @@ export default function PreparationDossierPage() {
                                 : "border-[#e6d8c7] bg-[#fffdf8] hover:border-[#d6c4b0]"
                             }`}
                           >
-                            <Icon size={26} /> {label}
+                            <Icon size={26} /> {tr(label)}
                             {isSelected && (
                               <CheckCircle2
                                 className="absolute right-2 top-2 fill-[#df171d] text-white"
@@ -658,24 +653,24 @@ export default function PreparationDossierPage() {
 
                   <div className="grid gap-5 md:grid-cols-3">
                     <SelectField
-                      label="Domaine souhaité"
+                      label={tr("Domaine souhaité")}
                       value={domain}
                       onChange={setDomain}
                     >
-                      <option value="">Sélectionnez un domaine</option>
-                      <option value="Informatique">Informatique</option>
-                      <option value="Santé">Santé</option>
-                      <option value="Hôtellerie">Hôtellerie</option>
-                      <option value="Industrie">Industrie</option>
+                      <option value="">{tr("Sélectionnez un domaine")}</option>
+                      <option value="Informatique">{tr("Informatique")}</option>
+                      <option value="Santé">{tr("Santé")}</option>
+                      <option value="Hôtellerie">{tr("Hôtellerie")}</option>
+                      <option value="Industrie">{tr("Industrie")}</option>
                     </SelectField>
 
                     <SelectField
-                      label="Niveau d’allemand actuel"
+                      label={tr("Niveau d’allemand actuel")}
                       value={germanLevel}
                       onChange={setGermanLevel}
                     >
-                      <option value="">Sélectionnez votre niveau</option>
-                      <option value="Débutant">Débutant</option>
+                      <option value="">{tr("Sélectionnez votre niveau")}</option>
+                      <option value="Débutant">{tr("Débutant")}</option>
                       <option value="A1">A1</option>
                       <option value="A2">A2</option>
                       <option value="B1">B1</option>
@@ -683,7 +678,7 @@ export default function PreparationDossierPage() {
                     </SelectField>
 
                     <Field
-                      label="Date de départ souhaitée"
+                      label={tr("Date de départ souhaitée")}
                       type="month"
                       value={departureDate}
                       onChange={(e) => setDepartureDate(e.target.value)}
@@ -691,12 +686,12 @@ export default function PreparationDossierPage() {
                   </div>
 
                   <label className="block space-y-2 text-sm font-semibold">
-                    <span>Parlez-nous brièvement de votre projet</span>
+                    <span>{tr("Parlez-nous brièvement de votre projet")}</span>
                     <textarea
                       rows={4}
                       value={motivation}
                       onChange={(e) => setMotivation(e.target.value)}
-                      placeholder="Décrivez vos objectifs et votre motivation..."
+                      placeholder={tr("Décrivez vos objectifs et votre motivation...")}
                       className="w-full resize-none rounded-xl border border-[#e6d8c7] bg-[#fffdf8] px-4 py-3 font-normal outline-none focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                     />
                   </label>
@@ -707,16 +702,15 @@ export default function PreparationDossierPage() {
               {step === 3 && (
                 <div>
                   <h3 className="mb-2 font-serif text-xl font-bold">
-                    Ajoutez votre passeport{" "}
+                    {tr("Ajoutez votre passeport")}{" "}
                     <span className="text-[#df171d]">*</span>
                   </h3>
                   <p className="mb-5 text-sm text-[#686158]">
-                    La copie de votre passeport est obligatoire pour constituer et
-                    vérifier votre dossier.
+                    {tr("La copie de votre passeport est obligatoire pour constituer et vérifier votre dossier.")}
                   </p>
                   <div className="max-w-md">
                     <UploadBox
-                      title="Passeport"
+                      title={tr("Passeport")}
                       hint="Déposez la copie obligatoire de votre passeport ici"
                       files={passportFiles}
                       onFilesChange={handlePassportChange}
@@ -734,11 +728,10 @@ export default function PreparationDossierPage() {
                       <CheckCircle2 className="text-[#df171d]" size={32} />
                       <div>
                         <h3 className="font-serif text-2xl font-bold">
-                          Vérifiez votre demande
+                          {tr("Vérifiez votre demande")}
                         </h3>
                         <p className="text-sm text-[#686158]">
-                          Relisez vos informations avant l’envoi définitif à
-                          l’équipe TCA.
+                          {tr("Relisez vos informations avant l’envoi définitif à l’équipe TCA.")}
                         </p>
                       </div>
                     </div>
@@ -746,19 +739,19 @@ export default function PreparationDossierPage() {
                     <div className="mt-6 grid gap-5 md:grid-cols-2">
                       <div className="rounded-xl border border-[#e6d8c7] bg-[#fffdf8] p-4">
                         <h4 className="font-serif text-base font-bold">
-                          Coordonnées du candidat
+                          {tr("Coordonnées du candidat")}
                         </h4>
                         <dl className="mt-3 space-y-2 text-sm">
-                          <SummaryRow label="Nom complet" value={fullName} />
+                          <SummaryRow label={tr("Nom complet")} value={fullName} />
                           <SummaryRow
-                            label="Date de naissance"
+                            label={tr("Date de naissance")}
                             value={birthDate}
                           />
-                          <SummaryRow label="E-mail" value={email} />
-                          <SummaryRow label="Téléphone" value={phone} />
-                          <SummaryRow label="Adresse" value={address} />
+                          <SummaryRow label={tr("E-mail")} value={email} />
+                          <SummaryRow label={tr("Téléphone")} value={phone} />
+                          <SummaryRow label={tr("Adresse")} value={address} />
                           <SummaryRow
-                            label="Nationalité"
+                            label={tr("Nationalité")}
                             value={nationality}
                           />
                         </dl>
@@ -766,31 +759,31 @@ export default function PreparationDossierPage() {
 
                       <div className="rounded-xl border border-[#e6d8c7] bg-[#fffdf8] p-4">
                         <h4 className="font-serif text-base font-bold">
-                          Projet &amp; Passeport
+                          {tr("Projet & Passeport")}
                         </h4>
                         <dl className="mt-3 space-y-2 text-sm">
                           <SummaryRow
                             label={
                               selectedProjects.length > 1
-                                ? "Projets"
-                                : "Projet"
+                                ? tr("Projets")
+                                : tr("Projet")
                             }
                             value={projectSummary}
                           />
-                          <SummaryRow label="Domaine" value={domain} />
+                          <SummaryRow label={tr("Domaine")} value={tr(domain)} />
                           <SummaryRow
-                            label="Niveau d’allemand"
-                            value={germanLevel}
+                            label={tr("Niveau d’allemand")}
+                            value={tr(germanLevel)}
                           />
                           {departureDate && (
                             <SummaryRow
-                              label="Départ souhaité"
+                              label={tr("Départ souhaité")}
                               value={departureDate}
                             />
                           )}
                           <SummaryRow
-                            label="Passeport"
-                            value={passportFiles[0]?.name ?? "Non ajouté"}
+                            label={tr("Passeport")}
+                            value={passportFiles[0]?.name ?? tr("Non ajouté")}
                           />
                         </dl>
                       </div>
@@ -806,13 +799,12 @@ export default function PreparationDossierPage() {
                       className="mt-1 accent-[#df171d]"
                     />
                     <span>
-                      Je confirme que les informations fournies sont exactes et
-                      j’accepte la{" "}
+                      {tr("Je confirme que les informations fournies sont exactes et j’accepte la")}{" "}
                       <Link
                         href="/politique-de-confidentialite"
                         className="font-semibold text-[#df171d] underline"
                       >
-                        politique de confidentialité
+                        {tr("politique de confidentialité")}
                       </Link>
                       .
                     </span>
@@ -829,7 +821,7 @@ export default function PreparationDossierPage() {
                     onClick={previousStep}
                     className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#d6c4b0] px-6 py-3 font-bold transition hover:border-[#df171d] hover:text-[#df171d] disabled:opacity-50"
                   >
-                    <ArrowLeft size={18} /> Retour
+                    <ArrowLeft size={18} /> {tr("Retour")}
                   </button>
                 ) : (
                   <span />
@@ -843,10 +835,10 @@ export default function PreparationDossierPage() {
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#df171d] px-7 py-3 font-bold text-white transition hover:bg-[#bd1117] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {checkingEmail ? (
-                      "Vérification..."
+                      tr("Vérification...")
                     ) : (
                       <>
-                        Continuer <ArrowRight size={18} />
+                        {tr("Continuer")} <ArrowRight size={18} />
                       </>
                     )}
                   </button>
@@ -857,10 +849,10 @@ export default function PreparationDossierPage() {
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#df171d] px-7 py-3 font-bold text-white transition hover:bg-[#bd1117] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {submitting ? (
-                      "Envoi en cours..."
+                      tr("Envoi en cours...")
                     ) : (
                       <>
-                        Envoyer mon dossier <ArrowRight size={18} />
+                        {tr("Envoyer mon dossier")} <ArrowRight size={18} />
                       </>
                     )}
                   </button>
@@ -871,7 +863,7 @@ export default function PreparationDossierPage() {
             {/* RÉSUMÉ LATÉRAL */}
             <aside className="h-fit rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-6 shadow-sm lg:sticky lg:top-24">
               <h3 className="border-b border-[#e6d8c7] pb-4 font-serif text-xl font-bold">
-                Votre dossier
+                {tr("Votre dossier")}
               </h3>
               <div className="mt-5 space-y-5">
                 {[
@@ -879,17 +871,17 @@ export default function PreparationDossierPage() {
                     "Coordonnées",
                     step > 1
                       ? `${fullName} (${nationality})`
-                      : "À compléter",
+                      : tr("À compléter"),
                   ],
                   [
                     selectedProjects.length > 1 ? "Projets" : "Projet",
-                    projectSummary || "À sélectionner (1 à 3 choix)",
+                    projectSummary || tr("À sélectionner (1 à 3 choix)"),
                   ],
                   [
                     "Passeport (obligatoire)",
                     passportFiles.length > 0
                       ? passportFiles[0].name
-                      : "Non ajouté",
+                      : tr("Non ajouté"),
                   ],
                 ].map(([label, status], index) => (
                   <div key={label} className="flex gap-3">
@@ -903,7 +895,7 @@ export default function PreparationDossierPage() {
                       }`}
                     />
                     <div className="min-w-0">
-                      <p className="font-semibold">{label}</p>
+                      <p className="font-semibold">{tr(label)}</p>
                       <p className="truncate text-sm text-[#686158]">
                         {status}
                       </p>
@@ -913,8 +905,7 @@ export default function PreparationDossierPage() {
               </div>
               <div className="mt-8 rounded-xl border border-[#ead9c4] bg-[#fbf2e5] p-4 text-sm text-[#686158]">
                 <LockKeyhole className="mb-2 text-[#df171d]" size={20} />
-                Votre passeport est utilisé uniquement pour l’étude de votre
-                demande.
+                {tr("Votre passeport est utilisé uniquement pour l’étude de votre demande.")}
               </div>
             </aside>
           </div>
@@ -925,9 +916,9 @@ export default function PreparationDossierPage() {
       <section className="bg-[#fbf7f0] py-20">
         <div className="mx-auto max-w-7xl px-5">
           <div className="text-center">
-            <p className="font-semibold text-[#df171d]">Un parcours clair</p>
+            <p className="font-semibold text-[#df171d]">{tr("Un parcours clair")}</p>
             <h2 className="mt-2 font-serif text-4xl font-bold">
-              Comment ça fonctionne ?
+              {tr("Comment ça fonctionne ?")}
             </h2>
           </div>
           <div className="mt-12 grid gap-8 md:grid-cols-4">
@@ -984,7 +975,7 @@ export default function PreparationDossierPage() {
       <section className="py-20">
         <div className="mx-auto max-w-6xl px-5">
           <h2 className="text-center font-serif text-4xl font-bold">
-            Questions fréquentes
+            {tr("Questions fréquentes")}
           </h2>
           <div className="mt-8 space-y-3">
             {faqs.map(([question, answer]) => (
@@ -993,14 +984,14 @@ export default function PreparationDossierPage() {
                 className="group rounded-xl border border-[#e6d8c7] bg-[#fffdf8] p-5"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between font-semibold">
-                  {question}
+                  {tr(question)}
                   <ChevronDown
                     className="transition group-open:rotate-180"
                     size={20}
                   />
                 </summary>
                 <p className="mt-4 max-w-3xl leading-7 text-[#686158]">
-                  {answer}
+                  {tr(answer)}
                 </p>
               </details>
             ))}
@@ -1012,13 +1003,13 @@ export default function PreparationDossierPage() {
       <section className="bg-[#df171d] py-7 text-white">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 text-center md:flex-row md:text-left">
           <h2 className="font-serif text-2xl font-bold">
-            Prêt à préparer votre projet en Allemagne ?
+            {tr("Prêt à préparer votre projet en Allemagne ?")}
           </h2>
           <Link
             href="#formulaire"
             className="inline-flex items-center gap-2 rounded-xl border border-white px-5 py-3 font-bold"
           >
-            Déposer mon dossier <ArrowRight size={18} />
+            {tr("Déposer mon dossier")} <ArrowRight size={18} />
           </Link>
         </div>
       </section>
@@ -1029,9 +1020,10 @@ export default function PreparationDossierPage() {
 }
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
+  const { tr } = useLanguage();
   return (
     <div className="flex justify-between gap-3">
-      <dt className="text-[#686158]">{label} :</dt>
+      <dt className="text-[#686158]">{tr(label)} :</dt>
       <dd className="text-right font-semibold text-[#211f1c]">{value}</dd>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import {
   BarChart3,
   CalendarDays,
@@ -1047,6 +1048,13 @@ export default function AdminEventsPage() {
       {selected && (
         <EventDetails
           event={selected}
+          onRegisteredChange={(registered) =>
+            setEvents((current) =>
+              current.map((event) =>
+                event.id === selected.id ? { ...event, registered } : event
+              )
+            )
+          }
           onClose={() => setSelectedId(null)}
           onEdit={() => {
             setDraft({ ...selected });
@@ -1106,6 +1114,13 @@ function StatCard({
     </article>
   );
 }
+
+const CALENDAR_CATEGORY_COLORS: Record<Category, string> = {
+  Formation: "bg-blue-100 text-blue-900",
+  Culture: "bg-violet-100 text-violet-900",
+  Atelier: "bg-amber-100 text-amber-900",
+  Orientation: "bg-emerald-100 text-emerald-900",
+};
 
 function Calendar({
   events,
@@ -1250,6 +1265,17 @@ function Calendar({
         </div>
       </div>
 
+      <ul aria-label="Couleurs des catégories" className="mb-3 flex flex-wrap gap-2">
+        {CATEGORIES.map((category) => (
+          <li
+            key={category}
+            className={`rounded-full px-2.5 py-1 text-xs font-bold ${CALENDAR_CATEGORY_COLORS[category]}`}
+          >
+            {category}
+          </li>
+        ))}
+      </ul>
+
       {view === "Mois" && (
         <div className="grid grid-cols-7 overflow-hidden rounded-xl border border-[#eadbc9]">
           {WEEK_DAYS_FR.map((day) => (
@@ -1280,10 +1306,8 @@ function Calendar({
                     key={ev.id}
                     type="button"
                     onClick={() => onSelect(ev.id)}
-                    className={`block w-full truncate rounded-md px-2 py-1 text-left text-[10px] font-bold leading-tight transition hover:opacity-90 ${eventColor(
-                      ev.color
-                    )}`}
-                    title={ev.title}
+                    className={`block w-full truncate rounded-md px-2 py-1 text-left text-[10px] font-bold leading-tight transition hover:opacity-90 ${CALENDAR_CATEGORY_COLORS[ev.category]}`}
+                    title={`${ev.title} · ${ev.category}`}
                   >
                     {ev.title}
                   </button>
@@ -1316,11 +1340,10 @@ function Calendar({
                       key={ev.id}
                       type="button"
                       onClick={() => onSelect(ev.id)}
-                      className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] font-bold ${eventColor(
-                        ev.color
-                      )}`}
+                      className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] font-bold ${CALENDAR_CATEGORY_COLORS[ev.category]}`}
                     >
                       <p className="truncate">{ev.title}</p>
+                      <p className="truncate text-[10px]">{ev.category}</p>
                       <p className="mt-0.5 text-[10px] opacity-90">{ev.time}</p>
                     </button>
                   ))
@@ -1347,16 +1370,14 @@ function Calendar({
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span
-                    className={`rounded-lg px-2.5 py-1 text-xs font-extrabold ${eventColor(
-                      ev.color
-                    )}`}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-extrabold ${CALENDAR_CATEGORY_COLORS[ev.category]}`}
                   >
                     {String(ev.day).padStart(2, "0")} {ev.month}
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold">{ev.title}</p>
                     <p className="truncate text-xs text-[#686158]">
-                      {ev.time} • {ev.place}
+                      {ev.category} • {ev.time} • {ev.place}
                     </p>
                   </div>
                 </div>
@@ -1376,10 +1397,12 @@ function EventDetails({
   event,
   onClose,
   onEdit,
+  onRegisteredChange,
 }: {
   event: EventItem;
   onClose: () => void;
   onEdit: () => void;
+  onRegisteredChange: (registered: number) => void;
 }) {
   const percent =
     event.capacity > 0
@@ -1437,6 +1460,12 @@ function EventDetails({
         <Detail icon={BarChart3} label="Tarif" value={event.price} />
       </div>
 
+      <EventParticipants
+        key={event.id}
+        eventId={event.id}
+        onRegisteredChange={onRegisteredChange}
+      />
+
       <div className="mt-5 grid grid-cols-1 gap-2">
         <button
           type="button"
@@ -1448,6 +1477,205 @@ function EventDetails({
         </button>
       </div>
     </aside>
+  );
+}
+
+type Participant = {
+  id: string | number;
+  full_name: string;
+  email: string;
+  phone: string;
+  created_at: string | null;
+  confirmed_at: string | null;
+};
+
+const participantDate = new Intl.DateTimeFormat("fr-TN", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Africa/Tunis",
+});
+
+function EventParticipants({
+  eventId,
+  onRegisteredChange,
+}: {
+  eventId: string;
+  onRegisteredChange: (registered: number) => void;
+}) {
+  const [offset, setOffset] = useState(0);
+  const [reload, setReload] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const endpoint = `/api/events/${encodeURIComponent(eventId)}/participants`;
+  const [result, setResult] = useState<{
+    offset: number;
+    participants: Participant[];
+    nextOffset: number | null;
+    error?: string;
+    needsLogin?: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadParticipants() {
+      try {
+        const response = await fetch(
+          `${endpoint}?offset=${offset}`,
+          { signal: controller.signal }
+        );
+        if (controller.signal.aborted) return;
+        if (response.status === 401) {
+          setResult({ offset, participants: [], nextOffset: null, needsLogin: true });
+          return;
+        }
+        if (response.status === 404) {
+          throw new Error("Route introuvable. Vérifie le fichier app/api/events/[id]/participants/route.ts.");
+        }
+        if (!response.headers.get("content-type")?.includes("application/json")) {
+          throw new Error(`Réponse inattendue du serveur (HTTP ${response.status}).`);
+        }
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error ?? "Impossible de charger la liste des participants.");
+        }
+        if (!controller.signal.aborted) {
+          setResult({ offset, participants: data.participants, nextOffset: data.nextOffset });
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setResult({
+            offset,
+            participants: [],
+            nextOffset: null,
+            error: error instanceof Error && error.message
+              ? error.message
+              : "Impossible de charger la liste des participants.",
+          });
+        }
+      }
+    }
+
+    void loadParticipants();
+    return () => controller.abort();
+  }, [endpoint, offset, reload]);
+
+  const page = result?.offset === offset ? result : null;
+
+  async function decide(participant: Participant, action: "confirm" | "reject") {
+    if (saving) return;
+    if (action === "reject" && !window.confirm(
+      `Refuser et supprimer l’inscription de ${participant.full_name} ?`
+    )) return;
+
+    setSaving(true);
+    setActionError(null);
+    try {
+      const response = await fetch(endpoint, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ participantId: participant.id, action }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error ?? "Impossible de modifier l’inscription.");
+      }
+
+      if (action === "reject") {
+        onRegisteredChange(data.registered);
+        setResult(null);
+        if (page?.participants.length === 1 && offset > 0) {
+          setOffset(Math.max(0, offset - 50));
+        } else {
+          setReload((current) => current + 1);
+        }
+      } else {
+        setResult((current) => current && {
+          ...current,
+          participants: current.participants.map((row) =>
+            row.id === participant.id ? { ...row, confirmed_at: data.confirmedAt } : row
+          ),
+        });
+      }
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Impossible de modifier l’inscription.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="mt-4 border-b border-[#eadbc9] pb-4">
+      <h3 className="mb-2 text-sm font-extrabold">Participants inscrits</h3>
+      {!page && <p role="status" className="text-sm">Chargement…</p>}
+      {page?.needsLogin && (
+        <p role="alert" className="text-sm text-[#bd1117]">
+          Connecte-toi à l’administration pour voir les participants.{" "}
+          <Link href="/admin/login" className="font-bold underline">Se connecter</Link>
+        </p>
+      )}
+      {actionError && <p role="alert" className="text-sm text-[#bd1117]">{actionError}</p>}
+      {page?.error && <p role="alert" className="text-sm text-[#bd1117]">{page.error}</p>}
+      {page && !page.error && !page.needsLogin && page.participants.length === 0 && (
+        <p className="text-sm text-[#686158]">Aucun participant inscrit.</p>
+      )}
+      {page && page.participants.length > 0 && (
+        <ul className="divide-y divide-[#eadbc9] rounded-xl border border-[#eadbc9]">
+          {page.participants.map((participant) => (
+            <li key={participant.id} className="space-y-1 p-3 text-sm">
+              <p className="font-bold">{participant.full_name}</p>
+              <p className="break-all text-[#686158]">{participant.email}</p>
+              <p className="text-[#686158]">{participant.phone}</p>
+              <p className="text-xs text-[#686158]">
+                {participant.created_at ? (
+                  <>Inscrit le <time dateTime={participant.created_at}>
+                    {participantDate.format(new Date(participant.created_at))}
+                  </time></>
+                ) : "Date d’inscription indisponible"}
+              </p>
+              <p className="text-xs font-bold">
+                {participant.confirmed_at ? "Confirmé" : "En attente"}
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {!participant.confirmed_at && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void decide(participant, "confirm")}
+                    className="rounded-lg bg-emerald-100 px-3 py-1.5 font-bold text-emerald-900 disabled:opacity-50"
+                  >
+                    Confirmer
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void decide(participant, "reject")}
+                  className="rounded-lg bg-red-100 px-3 py-1.5 font-bold text-red-900 disabled:opacity-50"
+                >
+                  Refuser
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {page && (offset > 0 || page.nextOffset !== null) && (
+        <div className="mt-3 flex justify-between gap-2 text-sm font-bold text-[#bd1117]">
+          {offset > 0 && (
+            <button type="button" disabled={saving} onClick={() => setOffset(Math.max(0, offset - 50))}>
+              Précédents
+            </button>
+          )}
+          {page.nextOffset !== null && (
+            <button type="button" disabled={saving} className="ml-auto" onClick={() => setOffset(page.nextOffset ?? 0)}>
+              Suivants
+            </button>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 

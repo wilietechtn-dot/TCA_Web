@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/app/context/LanguageContext";
+
 import { useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -55,6 +57,7 @@ const subjectLabels: Record<string, string> = {
 };
 
 export default function ContactPage() {
+  const { tr } = useLanguage();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -122,18 +125,16 @@ export default function ContactPage() {
           <div className="relative mx-auto grid min-h-[580px] max-w-7xl items-center gap-12 px-5 py-14 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
             <div>
               <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
-                CONTACTEZ-NOUS
+                {tr("CONTACTEZ-NOUS")}
               </p>
 
               <h1 className="mt-5 max-w-xl font-serif text-5xl font-bold leading-[1.05] text-[#211f1c] md:text-6xl">
-                Parlons de{" "}
-                <span className="text-[#df171d]">votre projet</span> en Allemagne
+                {tr("Parlons de")}{" "}
+                <span className="text-[#df171d]">{tr("votre projet")}</span> {tr("en Allemagne")}
               </h1>
 
               <p className="mt-6 max-w-xl text-base leading-8 text-[#686158]">
-                Une question sur nos cours, votre inscription ou votre projet
-                en Allemagne ? Notre équipe est disponible pour vous
-                accompagner.
+                {tr("Une question sur nos cours, votre inscription ou votre projet en Allemagne ? Notre équipe est disponible pour vous accompagner.")}
               </p>
 
               <div className="mt-8 flex flex-col gap-4 sm:flex-row">
@@ -141,7 +142,7 @@ export default function ContactPage() {
                   href="#formulaire"
                   className="flex items-center justify-center gap-2 rounded-lg bg-[#df171d] px-6 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
                 >
-                  Nous écrire
+                  {tr("Nous écrire")}
                   <ArrowRight size={18} />
                 </a>
 
@@ -150,7 +151,7 @@ export default function ContactPage() {
                   className="flex items-center justify-center gap-2 rounded-lg border border-[#df171d] bg-[#fffdf8] px-6 py-4 font-semibold text-[#df171d] transition hover:bg-[#f8e8e5]"
                 >
                   <Phone size={18} />
-                  Nous appeler
+                  {tr("Nous appeler")}
                 </a>
               </div>
             </div>
@@ -159,7 +160,7 @@ export default function ContactPage() {
               <div className="absolute inset-0 overflow-hidden rounded-[100px_20px_100px_20px]">
                 <Image
                   src="/images/contact-hero.png"
-                  alt="Conseillère Tunisian Careers Academy"
+                  alt={tr("Conseillère Tunisian Careers Academy")}
                   fill
                   priority
                   sizes="(max-width: 1024px) 100vw, 55vw"
@@ -173,9 +174,9 @@ export default function ContactPage() {
                 </div>
 
                 <div>
-                  <p className="font-serif font-bold">Réponse rapide</p>
+                  <p className="font-serif font-bold">{tr("Réponse rapide")}</p>
                   <span className="text-xs text-[#746c63]">
-                    Une équipe à votre écoute
+                    {tr("Une équipe à votre écoute")}
                   </span>
                 </div>
               </div>
@@ -187,11 +188,11 @@ export default function ContactPage() {
 
                 <div>
                   <p className="font-serif font-bold">
-                    Accompagnement personnalisé
+                    {tr("Accompagnement personnalisé")}
                   </p>
 
                   <span className="text-xs text-[#746c63]">
-                    Des conseils adaptés à votre projet
+                    {tr("Des conseils adaptés à votre projet")}
                   </span>
                 </div>
               </div>
@@ -216,7 +217,7 @@ export default function ContactPage() {
                   </div>
 
                   <div>
-                    <p className="font-serif text-lg font-bold">{item.title}</p>
+                    <p className="font-serif text-lg font-bold">{tr(item.title)}</p>
 
                     <p className="mt-1 break-words text-xs leading-5 text-[#746c63]">
                       {item.value}
@@ -235,11 +236,11 @@ export default function ContactPage() {
         >
           <div className="mb-12 text-center">
             <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
-              NOUS SOMMES À VOTRE ÉCOUTE
+              {tr("NOUS SOMMES À VOTRE ÉCOUTE")}
             </p>
 
             <h2 className="mt-3 font-serif text-4xl font-bold">
-              Comment pouvons-nous vous aider ?
+              {tr("Comment pouvons-nous vous aider ?")}
             </h2>
 
             <div className="mx-auto mt-4 h-0.5 w-20 bg-gradient-to-r from-[#171717] via-[#df171d] to-[#e7aa18]" />
@@ -248,12 +249,11 @@ export default function ContactPage() {
           <div className="grid overflow-hidden rounded-3xl border border-[#e6d8c7] bg-[#fffdf8] shadow-[0_24px_70px_rgba(71,53,35,0.12)] lg:grid-cols-[1.25fr_0.75fr]">
             <div className="p-7 md:p-12">
               <h3 className="font-serif text-2xl font-bold">
-                Envoyez-nous un message
+                {tr("Envoyez-nous un message")}
               </h3>
 
               <p className="mt-3 text-sm leading-6 text-[#746c63]">
-                Remplissez le formulaire et notre équipe vous contactera dès que
-                possible.
+                {tr("Remplissez le formulaire et notre équipe vous contactera dès que possible.")}
               </p>
 
               {isSubmitted && (
@@ -266,11 +266,10 @@ export default function ContactPage() {
                   <CheckCircle2 className="mt-0.5 shrink-0" size={21} />
 
                   <div>
-                    <p className="font-semibold">Message envoyé</p>
+                    <p className="font-semibold">{tr("Message envoyé")}</p>
 
                     <p className="mt-1 text-sm">
-                      Merci. Votre demande a bien été enregistrée et notre
-                      équipe vous répondra rapidement.
+                      {tr("Merci. Votre demande a bien été enregistrée et notre équipe vous répondra rapidement.")}
                     </p>
                   </div>
                 </div>
@@ -281,7 +280,7 @@ export default function ContactPage() {
                   role="alert"
                   className="mt-7 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-[#bd1117]"
                 >
-                  {errorMsg}
+                  {tr(errorMsg)}
                 </div>
               )}
 
@@ -294,7 +293,7 @@ export default function ContactPage() {
                     htmlFor="fullName"
                     className="mb-2 block text-sm font-semibold"
                   >
-                    Nom et prénom
+                    {tr("Nom et prénom")}
                   </label>
 
                   <input
@@ -302,7 +301,7 @@ export default function ContactPage() {
                     name="fullName"
                     type="text"
                     required
-                    placeholder="Votre nom complet"
+                    placeholder={tr("Votre nom complet")}
                     className="contact-input"
                   />
                 </div>
@@ -312,7 +311,7 @@ export default function ContactPage() {
                     htmlFor="email"
                     className="mb-2 block text-sm font-semibold"
                   >
-                    Adresse e-mail
+                    {tr("Adresse e-mail")}
                   </label>
 
                   <input
@@ -330,7 +329,7 @@ export default function ContactPage() {
                     htmlFor="phone"
                     className="mb-2 block text-sm font-semibold"
                   >
-                    Téléphone
+                    {tr("Téléphone")}
                   </label>
 
                   <input
@@ -348,7 +347,7 @@ export default function ContactPage() {
                     htmlFor="subject"
                     className="mb-2 block text-sm font-semibold"
                   >
-                    Sujet
+                    {tr("Sujet")}
                   </label>
 
                   <select
@@ -359,15 +358,15 @@ export default function ContactPage() {
                     className="contact-input"
                   >
                     <option value="" disabled>
-                      Sélectionnez un sujet
+                      {tr("Sélectionnez un sujet")}
                     </option>
 
-                    <option value="cours">Cours d’allemand</option>
-                    <option value="inscription">Inscription</option>
+                    <option value="cours">{tr("Cours d’allemand")}</option>
+                    <option value="inscription">{tr("Inscription")}</option>
                     <option value="ausbildung">Ausbildung</option>
-                    <option value="etudes">Études en Allemagne</option>
-                    <option value="dossier">Préparation de dossier</option>
-                    <option value="autre">Autre demande</option>
+                    <option value="etudes">{tr("Études en Allemagne")}</option>
+                    <option value="dossier">{tr("Préparation de dossier")}</option>
+                    <option value="autre">{tr("Autre demande")}</option>
                   </select>
                 </div>
 
@@ -376,7 +375,7 @@ export default function ContactPage() {
                     htmlFor="message"
                     className="mb-2 block text-sm font-semibold"
                   >
-                    Votre message
+                    {tr("Votre message")}
                   </label>
 
                   <textarea
@@ -384,7 +383,7 @@ export default function ContactPage() {
                     name="message"
                     required
                     rows={6}
-                    placeholder="Décrivez votre demande..."
+                    placeholder={tr("Décrivez votre demande...")}
                     className="contact-input resize-none"
                   />
                 </div>
@@ -397,12 +396,12 @@ export default function ContactPage() {
                   />
 
                   <span>
-                    J’accepte la{" "}
+                    {tr("J’accepte la")}{" "}
                     <Link
                       href="/politique-de-confidentialite"
                       className="font-medium text-[#df171d] underline"
                     >
-                      politique de confidentialité
+                      {tr("politique de confidentialité")}
                     </Link>
                     .
                   </span>
@@ -416,12 +415,12 @@ export default function ContactPage() {
                   >
                     {isSubmitting ? (
                       <>
-                        Envoi en cours...
+                        {tr("Envoi en cours...")}
                         <Loader2 size={18} className="animate-spin" />
                       </>
                     ) : (
                       <>
-                        Envoyer mon message
+                        {tr("Envoyer mon message")}
                         <Send size={18} />
                       </>
                     )}
@@ -433,16 +432,15 @@ export default function ContactPage() {
             {/* INFORMATIONS */}
             <aside className="border-l border-[#e6d8c7] bg-[#efe4d5] p-7 md:p-12">
               <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
-                CONTACT DIRECT
+                {tr("CONTACT DIRECT")}
               </p>
 
               <h3 className="mt-4 font-serif text-3xl font-bold">
-                Nous sommes à votre écoute
+                {tr("Nous sommes à votre écoute")}
               </h3>
 
               <p className="mt-5 text-sm leading-7 text-[#686158]">
-                Contactez-nous pour obtenir plus d’informations sur nos cours
-                et nos services d’accompagnement.
+                {tr("Contactez-nous pour obtenir plus d’informations sur nos cours et nos services d’accompagnement.")}
               </p>
 
               <div className="mt-8 space-y-6">
@@ -455,7 +453,7 @@ export default function ContactPage() {
                   </div>
 
                   <div>
-                    <p className="font-semibold">Téléphone</p>
+                    <p className="font-semibold">{tr("Téléphone")}</p>
                     <p className="mt-1 text-sm text-[#746c63]">
                       +216 21 404 200
                     </p>
@@ -471,7 +469,7 @@ export default function ContactPage() {
                   </div>
 
                   <div>
-                    <p className="font-semibold">E-mail</p>
+                    <p className="font-semibold">{tr("E-mail")}</p>
                     <p className="mt-1 break-all text-sm text-[#746c63]">
                       t.careers.academy@gmail.com
                     </p>
@@ -484,9 +482,9 @@ export default function ContactPage() {
                   </div>
 
                   <div>
-                    <p className="font-semibold">Horaires</p>
+                    <p className="font-semibold">{tr("Horaires")}</p>
                     <p className="mt-1 text-sm text-[#746c63]">
-                      Lundi–Vendredi : 9h00–18h00
+                      {tr("Lundi–Vendredi : 9h00–18h00")}
                     </p>
                   </div>
                 </div>
@@ -497,11 +495,10 @@ export default function ContactPage() {
                   </div>
 
                   <div>
-                    <p className="font-semibold">Adresse</p>
+                    <p className="font-semibold">{tr("Adresse")}</p>
 
                     <p className="mt-1 text-sm leading-6 text-[#746c63]">
-                      55, Avenue Kheireddine Pacha, 5ème Étage, Monplaisir,
-                      Tunis
+                      {tr("55, Avenue Kheireddine Pacha, 5ème Étage, Monplaisir, Tunis")}
                     </p>
                   </div>
                 </div>
@@ -509,7 +506,7 @@ export default function ContactPage() {
 
               <div className="mt-10 border-t border-[#d8c3ab] pt-8">
                 <p className="font-serif text-xl font-bold">
-                  Suivez-nous
+                  {tr("Suivez-nous")}
                 </p>
 
                 <div className="mt-4 flex flex-wrap gap-3">
@@ -541,11 +538,11 @@ export default function ContactPage() {
           <div className="mx-auto max-w-7xl px-5 py-24 lg:px-8">
             <div className="mb-12 text-center">
               <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
-                NOTRE ADRESSE
+                {tr("NOTRE ADRESSE")}
               </p>
 
               <h2 className="mt-3 font-serif text-4xl font-bold">
-                Retrouvez-nous à Tunis
+                {tr("Retrouvez-nous à Tunis")}
               </h2>
 
               <div className="mx-auto mt-4 h-0.5 w-20 bg-gradient-to-r from-[#171717] via-[#df171d] to-[#e7aa18]" />
@@ -554,7 +551,7 @@ export default function ContactPage() {
             <div className="grid overflow-hidden rounded-3xl border border-[#e6d8c7] bg-[#fffdf8] shadow-[0_18px_45px_rgba(71,53,35,0.1)] lg:grid-cols-[1.3fr_0.7fr]">
               <div className="min-h-[400px]">
                 <iframe
-                  title="Localisation Tunisian Careers Academy"
+                  title={tr("Localisation Tunisian Careers Academy")}
                   src="https://www.google.com/maps?q=55%20Avenue%20Kheireddine%20Pacha%20Monplaisir%20Tunis&output=embed"
                   width="100%"
                   height="100%"
@@ -576,11 +573,11 @@ export default function ContactPage() {
                 <p className="mt-4 leading-7 text-[#686158]">
                   55, Avenue Kheireddine Pacha
                   <br />
-                  5ème Étage
+                  {tr("5ème Étage")}
                   <br />
                   Monplaisir, Tunis
                   <br />
-                  Tunisia
+                  {tr("Tunisia")}
                 </p>
 
                 <a
@@ -589,7 +586,7 @@ export default function ContactPage() {
                   rel="noreferrer"
                   className="mt-8 flex items-center justify-center gap-2 rounded-lg border border-[#df171d] bg-[#fffdf8] px-5 py-3.5 font-semibold text-[#df171d] transition hover:bg-[#f8e8e5]"
                 >
-                  Obtenir l’itinéraire
+                  {tr("Obtenir l’itinéraire")}
                   <ArrowRight size={17} />
                 </a>
               </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/app/context/LanguageContext";
+
 import {
   useEffect,
   useState,
@@ -101,6 +103,7 @@ const stepItems = [
 ] as const;
 
 export default function RegistrationPage() {
+  const { tr } = useLanguage();
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [fullName, setFullName] = useState("");
   const [birthDate, setBirthDate] = useState("");
@@ -120,9 +123,9 @@ export default function RegistrationPage() {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const levelParam = params.get("level");
-    if (levelParam && levels.includes(levelParam)) {
-      setSelectedLevel(levelParam);
-    }
+    if (!levelParam || !levels.includes(levelParam)) return;
+    const timer = window.setTimeout(() => setSelectedLevel(levelParam), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   function scrollToRegistration() {
@@ -242,13 +245,12 @@ export default function RegistrationPage() {
           <div className="relative mx-auto grid min-h-[570px] max-w-7xl items-center gap-12 px-5 py-12 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
             <div className="relative z-10">
               <h1 className="max-w-xl font-serif text-5xl font-bold leading-[1.06] text-[#211f1c] md:text-6xl">
-                Commencez votre parcours{" "}
-                <span className="text-[#df171d]">avec TCA</span>
+                {tr("Commencez votre parcours")}{" "}
+                <span className="text-[#df171d]">{tr("avec TCA")}</span>
               </h1>
 
               <p className="mt-6 max-w-lg text-base leading-8 text-[#686158]">
-                Inscrivez-vous à nos cours d’allemand en présentiel, en ligne ou
-                en mode hybride.
+                {tr("Inscrivez-vous à nos cours d’allemand en présentiel, en ligne ou en mode hybride.")}
               </p>
 
               <div className="mt-7 space-y-4">
@@ -265,7 +267,7 @@ export default function RegistrationPage() {
                       size={19}
                       className="shrink-0 text-[#e7aa18]"
                     />
-                    <span>{item}</span>
+                    <span>{tr(item)}</span>
                   </div>
                 ))}
               </div>
@@ -274,7 +276,7 @@ export default function RegistrationPage() {
                 href="#registration"
                 className="mt-8 inline-flex items-center gap-2 rounded-lg bg-[#df171d] px-6 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
               >
-                Commencer mon inscription
+                {tr("Commencer mon inscription")}
                 <ArrowRight size={18} />
               </a>
             </div>
@@ -283,7 +285,7 @@ export default function RegistrationPage() {
               <div className="absolute inset-0 overflow-hidden rounded-[105px_18px_105px_18px]">
                 <Image
                   src="/images/registration-hero.png"
-                  alt="Étudiant remplissant son inscription chez TCA"
+                  alt={tr("Étudiant remplissant son inscription chez TCA")}
                   fill
                   priority
                   sizes="(max-width: 1024px) 100vw, 56vw"
@@ -298,9 +300,9 @@ export default function RegistrationPage() {
                   </div>
 
                   <div>
-                    <p className="font-serif font-bold">Inscription simple</p>
+                    <p className="font-serif font-bold">{tr("Inscription simple")}</p>
                     <p className="mt-2 text-xs leading-5 text-[#746c63]">
-                      Un formulaire clair et rapide à compléter
+                      {tr("Un formulaire clair et rapide à compléter")}
                     </p>
                   </div>
                 </div>
@@ -320,10 +322,10 @@ export default function RegistrationPage() {
 
                   <div>
                     <p className="font-serif font-bold">
-                      Accompagnement personnalisé
+                      {tr("Accompagnement personnalisé")}
                     </p>
                     <p className="mt-2 text-xs leading-5 text-[#746c63]">
-                      Nos équipes vous guident à chaque étape
+                      {tr("Nos équipes vous guident à chaque étape")}
                     </p>
                   </div>
                 </div>
@@ -345,7 +347,7 @@ export default function RegistrationPage() {
         >
           <div className="text-center">
             <h2 className="font-serif text-4xl font-bold">
-              Inscrivez-vous en quelques étapes
+              {tr("Inscrivez-vous en quelques étapes")}
             </h2>
 
             <div className="mx-auto mt-4 flex h-0.5 w-20">
@@ -385,7 +387,7 @@ export default function RegistrationPage() {
                         : "text-[#686158]"
                     }`}
                   >
-                    {step.label}
+                    {tr(step.label)}
                   </p>
                 </div>
               );
@@ -400,22 +402,20 @@ export default function RegistrationPage() {
               <CheckCircle2 size={60} className="mx-auto text-green-600" />
 
               <h2 className="mt-6 font-serif text-3xl font-bold text-green-800">
-                Votre inscription a bien été enregistrée !
+                {tr("Votre inscription a bien été enregistrée !")}
               </h2>
 
               <p className="mx-auto mt-4 max-w-xl leading-7 text-green-700">
-                Merci <span className="font-semibold">{fullName}</span>. Votre
-                demande d’inscription en niveau{" "}
+                {tr("Merci")} <span className="font-semibold">{fullName}</span>{tr(". Votre demande d’inscription en niveau")}{" "}
                 <span className="font-semibold">{selectedLevel}</span> (
-                {selectedFormat}) a bien été transmise à notre équipe. Nous
-                vous contacterons très prochainement pour la suite.
+                {tr(selectedFormat)}{tr(") a bien été transmise à notre équipe. Nous vous contacterons très prochainement pour la suite.")}
               </p>
 
               <Link
                 href="/"
                 className="mt-8 inline-flex items-center gap-2 rounded-lg bg-[#df171d] px-7 py-3.5 font-semibold text-white transition hover:bg-[#bd1117]"
               >
-                Retour à l’accueil
+                {tr("Retour à l’accueil")}
                 <ArrowRight size={18} />
               </Link>
             </div>
@@ -424,7 +424,7 @@ export default function RegistrationPage() {
               <div className="p-7 md:p-10">
                 {errorMsg && (
                   <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-[#bd1117]">
-                    {errorMsg}
+                    {tr(errorMsg)}
                   </div>
                 )}
 
@@ -432,26 +432,26 @@ export default function RegistrationPage() {
                 {currentStep === 1 && (
                   <form onSubmit={handleNextStep}>
                     <h2 className="font-serif text-2xl font-bold">
-                      1. Vos informations personnelles
+                      {tr("1. Vos informations personnelles")}
                     </h2>
                     <p className="mt-1 text-sm text-[#746c63]">
-                      Renseignez vos coordonnées pour préparer votre dossier.
+                      {tr("Renseignez vos coordonnées pour préparer votre dossier.")}
                     </p>
 
                     <div className="mt-7 grid gap-5 md:grid-cols-2">
-                      <FormField label="Nom et prénom">
+                      <FormField label={tr("Nom et prénom")}>
                         <input
                           type="text"
                           name="fullName"
                           required
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
-                          placeholder="Entrez votre nom et prénom"
+                          placeholder={tr("Entrez votre nom et prénom")}
                           className="registration-input"
                         />
                       </FormField>
 
-                      <FormField label="Date de naissance">
+                      <FormField label={tr("Date de naissance")}>
                         <input
                           type="date"
                           name="birthDate"
@@ -462,7 +462,7 @@ export default function RegistrationPage() {
                         />
                       </FormField>
 
-                      <FormField label="Adresse e-mail">
+                      <FormField label={tr("Adresse e-mail")}>
                         <input
                           type="email"
                           name="email"
@@ -477,7 +477,7 @@ export default function RegistrationPage() {
                         />
                       </FormField>
 
-                      <FormField label="Téléphone">
+                      <FormField label={tr("Téléphone")}>
                         <div className="flex">
                           <span className="flex items-center rounded-l-lg border border-r-0 border-[#e6d8c7] bg-[#f1e7da] px-3 text-sm">
                             +216
@@ -498,14 +498,14 @@ export default function RegistrationPage() {
                       </FormField>
 
                       <div className="md:col-span-2">
-                        <FormField label="Adresse">
+                        <FormField label={tr("Adresse")}>
                           <input
                             type="text"
                             name="address"
                             required
                             value={address}
                             onChange={(e) => setAddress(e.target.value)}
-                            placeholder="Entrez votre adresse complète"
+                            placeholder={tr("Entrez votre adresse complète")}
                             className="registration-input"
                           />
                         </FormField>
@@ -517,7 +517,7 @@ export default function RegistrationPage() {
                         type="submit"
                         className="flex items-center gap-2 rounded-lg bg-[#df171d] px-8 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
                       >
-                        Continuer vers votre formation
+                        {tr("Continuer vers votre formation")}
                         <ArrowRight size={18} />
                       </button>
                     </div>
@@ -528,14 +528,14 @@ export default function RegistrationPage() {
                 {currentStep === 2 && (
                   <form onSubmit={handleNextStep}>
                     <h2 className="font-serif text-2xl font-bold">
-                      2. Choisissez votre formation
+                      {tr("2. Choisissez votre formation")}
                     </h2>
                     <p className="mt-1 text-sm text-[#746c63]">
-                      Sélectionnez le niveau, le format et vos disponibilités.
+                      {tr("Sélectionnez le niveau, le format et vos disponibilités.")}
                     </p>
 
                     <p className="mt-7 text-sm font-semibold">
-                      Niveau souhaité
+                      {tr("Niveau souhaité")}
                     </p>
 
                     <div className="mt-3 grid grid-cols-4 gap-3 sm:grid-cols-5">
@@ -555,7 +555,7 @@ export default function RegistrationPage() {
                       ))}
                     </div>
 
-                    <p className="mt-7 text-sm font-semibold">Format du cours</p>
+                    <p className="mt-7 text-sm font-semibold">{tr("Format du cours")}</p>
 
                     <div className="mt-3 grid gap-4 md:grid-cols-3">
                       {formats.map((format) => {
@@ -574,17 +574,17 @@ export default function RegistrationPage() {
                           >
                             <Icon size={28} className="text-[#df171d]" />
 
-                            <p className="mt-4 font-semibold">{format.value}</p>
+                            <p className="mt-4 font-semibold">{tr(format.value)}</p>
 
                             <p className="mt-1 text-xs text-[#746c63]">
-                              {format.description}
+                              {tr(format.description)}
                             </p>
                           </button>
                         );
                       })}
                     </div>
 
-                    <p className="mt-7 text-sm font-semibold">Disponibilité</p>
+                    <p className="mt-7 text-sm font-semibold">{tr("Disponibilité")}</p>
 
                     <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
                       {availabilities.map((availability) => {
@@ -604,7 +604,7 @@ export default function RegistrationPage() {
                             }`}
                           >
                             <Icon size={18} />
-                            {availability.value}
+                            {tr(availability.value)}
                           </button>
                         );
                       })}
@@ -620,12 +620,12 @@ export default function RegistrationPage() {
                       />
 
                       <span>
-                        J’accepte la{" "}
+                        {tr("J’accepte la")}{" "}
                         <Link
                           href="/politique-de-confidentialite"
                           className="text-[#df171d] underline"
                         >
-                          politique de confidentialité
+                          {tr("politique de confidentialité")}
                         </Link>
                         .
                       </span>
@@ -642,14 +642,14 @@ export default function RegistrationPage() {
                         className="flex items-center gap-2 rounded-lg border border-[#e6d8c7] bg-[#fffdf8] px-6 py-4 font-semibold text-[#211f1c] transition hover:border-[#df171d] hover:text-[#df171d]"
                       >
                         <ArrowLeft size={18} />
-                        Retour
+                        {tr("Retour")}
                       </button>
 
                       <button
                         type="submit"
                         className="flex items-center gap-2 rounded-lg bg-[#df171d] px-8 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
                       >
-                        Continuer vers la confirmation
+                        {tr("Continuer vers la confirmation")}
                         <ArrowRight size={18} />
                       </button>
                     </div>
@@ -660,53 +660,52 @@ export default function RegistrationPage() {
                 {currentStep === 3 && (
                   <div>
                     <h2 className="font-serif text-2xl font-bold">
-                      3. Confirmation de votre inscription
+                      {tr("3. Confirmation de votre inscription")}
                     </h2>
                     <p className="mt-1 text-sm text-[#746c63]">
-                      Vérifiez vos informations ci-dessous avant de valider
-                      définitivement votre inscription.
+                      {tr("Vérifiez vos informations ci-dessous avant de valider définitivement votre inscription.")}
                     </p>
 
                     <div className="mt-7 space-y-6">
                       <div className="rounded-2xl border border-[#e6d8c7] bg-[#fbf7f0] p-6">
                         <h3 className="font-serif text-lg font-bold text-[#211f1c]">
-                          Informations personnelles
+                          {tr("Informations personnelles")}
                         </h3>
 
                         <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-                          <SummaryItem label="Nom et prénom" value={fullName} />
+                          <SummaryItem label={tr("Nom et prénom")} value={fullName} />
                           <SummaryItem
-                            label="Date de naissance"
+                            label={tr("Date de naissance")}
                             value={birthDate}
                           />
-                          <SummaryItem label="Adresse e-mail" value={email} />
+                          <SummaryItem label={tr("Adresse e-mail")} value={email} />
                           <SummaryItem
-                            label="Téléphone"
+                            label={tr("Téléphone")}
                             value={`+216 ${phone}`}
                           />
                           <div className="sm:col-span-2">
-                            <SummaryItem label="Adresse" value={address} />
+                            <SummaryItem label={tr("Adresse")} value={address} />
                           </div>
                         </dl>
                       </div>
 
                       <div className="rounded-2xl border border-[#e6d8c7] bg-[#fbf7f0] p-6">
                         <h3 className="font-serif text-lg font-bold text-[#211f1c]">
-                          Formation choisie
+                          {tr("Formation choisie")}
                         </h3>
 
                         <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-3">
                           <SummaryItem
-                            label="Niveau souhaité"
+                            label={tr("Niveau souhaité")}
                             value={selectedLevel}
                           />
                           <SummaryItem
-                            label="Format du cours"
-                            value={selectedFormat}
+                            label={tr("Format du cours")}
+                            value={tr(selectedFormat)}
                           />
                           <SummaryItem
-                            label="Disponibilité"
-                            value={selectedAvailability}
+                            label={tr("Disponibilité")}
+                            value={tr(selectedAvailability)}
                           />
                         </dl>
                       </div>
@@ -724,7 +723,7 @@ export default function RegistrationPage() {
                         className="flex items-center gap-2 rounded-lg border border-[#e6d8c7] bg-[#fffdf8] px-6 py-4 font-semibold text-[#211f1c] transition hover:border-[#df171d] hover:text-[#df171d] disabled:opacity-50"
                       >
                         <ArrowLeft size={18} />
-                        Retour
+                        {tr("Retour")}
                       </button>
 
                       <button
@@ -736,11 +735,11 @@ export default function RegistrationPage() {
                         {submitting ? (
                           <>
                             <Loader2 size={18} className="animate-spin" />
-                            Validation en cours...
+                            {tr("Validation en cours...")}
                           </>
                         ) : (
                           <>
-                            Confirmer mon inscription
+                            {tr("Confirmer mon inscription")}
                             <CheckCircle2 size={18} />
                           </>
                         )}
@@ -755,7 +754,7 @@ export default function RegistrationPage() {
                 <div className="relative min-h-[245px] overflow-hidden rounded-2xl">
                   <Image
                     src="/images/registration-berlin.png"
-                    alt="Berlin en Allemagne"
+                    alt={tr("Berlin en Allemagne")}
                     fill
                     sizes="(max-width: 1024px) 100vw, 35vw"
                     className="object-cover"
@@ -764,11 +763,11 @@ export default function RegistrationPage() {
 
                 <div className="mt-5 rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-6 shadow-sm">
                   <h3 className="font-serif text-2xl font-bold">
-                    Besoin d’aide ?
+                    {tr("Besoin d’aide ?")}
                   </h3>
 
                   <p className="mt-2 text-sm leading-6 text-[#746c63]">
-                    Notre équipe est là pour vous accompagner.
+                    {tr("Notre équipe est là pour vous accompagner.")}
                   </p>
 
                   <div className="mt-6 space-y-4">
@@ -796,20 +795,20 @@ export default function RegistrationPage() {
                 <div className="mt-9 space-y-7">
                   <SideBenefit
                     icon={CheckCircle2}
-                    title="Réponse rapide"
-                    description="Nous vous répondons dans les meilleurs délais."
+                    title={tr("Réponse rapide")}
+                    description={tr("Nous vous répondons dans les meilleurs délais.")}
                   />
 
                   <SideBenefit
                     icon={Users}
-                    title="Suivi personnalisé"
-                    description="Un conseiller dédié vous accompagne."
+                    title={tr("Suivi personnalisé")}
+                    description={tr("Un conseiller dédié vous accompagne.")}
                   />
 
                   <SideBenefit
                     icon={Headphones}
-                    title="Choix flexible"
-                    description="Plusieurs formats et horaires disponibles."
+                    title={tr("Choix flexible")}
+                    description={tr("Plusieurs formats et horaires disponibles.")}
                   />
                 </div>
 
@@ -826,7 +825,7 @@ export default function RegistrationPage() {
           <div className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
             <div className="text-center">
               <h2 className="font-serif text-4xl font-bold">
-                Comment se déroule l’inscription ?
+                {tr("Comment se déroule l’inscription ?")}
               </h2>
 
               <div className="mx-auto mt-4 flex h-0.5 w-20">
@@ -840,32 +839,32 @@ export default function RegistrationPage() {
               <ProcessStep
                 icon={FileCheck2}
                 number="1"
-                title="Remplissez le formulaire"
-                description="Complétez vos informations personnelles et vos préférences."
+                title={tr("Remplissez le formulaire")}
+                description={tr("Complétez vos informations personnelles et vos préférences.")}
                 color="bg-[#f7e9cc] text-[#171717]"
               />
 
               <ProcessStep
                 icon={CheckCircle2}
                 number="2"
-                title="Validation de votre demande"
-                description="Notre équipe vérifie votre demande et vous contacte."
+                title={tr("Validation de votre demande")}
+                description={tr("Notre équipe vérifie votre demande et vous contacte.")}
                 color="bg-[#e7aa18] text-[#171717]"
               />
 
               <ProcessStep
                 icon={CreditCard}
                 number="3"
-                title="Confirmation et paiement"
-                description="Confirmez votre inscription et effectuez le paiement."
+                title={tr("Confirmation et paiement")}
+                description={tr("Confirmez votre inscription et effectuez le paiement.")}
                 color="bg-[#df171d] text-white"
               />
 
               <ProcessStep
                 icon={School}
                 number="4"
-                title="Début de la formation"
-                description="Recevez vos accès et commencez votre formation."
+                title={tr("Début de la formation")}
+                description={tr("Recevez vos accès et commencez votre formation.")}
                 color="bg-[#171717] text-white"
               />
             </div>
@@ -876,7 +875,7 @@ export default function RegistrationPage() {
         <section className="mx-auto max-w-5xl px-5 py-20">
           <div className="text-center">
             <h2 className="font-serif text-4xl font-bold">
-              Questions fréquentes
+              {tr("Questions fréquentes")}
             </h2>
 
             <div className="mx-auto mt-4 h-0.5 w-16 bg-[#df171d]" />
@@ -899,7 +898,7 @@ export default function RegistrationPage() {
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#df171d] text-[#df171d]">
                       ?
                     </span>
-                    {faq.question}
+                    {tr(faq.question)}
                   </span>
 
                   <span className="text-xl text-[#df171d]">
@@ -909,7 +908,7 @@ export default function RegistrationPage() {
 
                 {openQuestion === index && (
                   <p className="border-t border-[#e6d8c7] bg-[#fbf7f0] px-6 py-5 text-sm leading-7 text-[#686158] sm:px-16">
-                    {faq.answer}
+                    {tr(faq.answer)}
                   </p>
                 )}
               </div>
@@ -921,14 +920,14 @@ export default function RegistrationPage() {
         <section className="bg-[#df171d] px-5 py-7 text-white">
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-center gap-6 md:flex-row">
             <h2 className="font-serif text-2xl font-bold">
-              Une question avant de vous inscrire ?
+              {tr("Une question avant de vous inscrire ?")}
             </h2>
 
             <Link
               href="/contact"
               className="flex items-center gap-2 rounded-lg border border-white px-6 py-3 font-semibold transition hover:bg-white hover:text-[#df171d]"
             >
-              Nous contacter
+              {tr("Nous contacter")}
               <ArrowRight size={17} />
             </Link>
           </div>
@@ -941,9 +940,10 @@ export default function RegistrationPage() {
 }
 
 function SummaryItem({ label, value }: { label: string; value: string }) {
+  const { tr } = useLanguage();
   return (
     <div>
-      <dt className="text-xs text-[#746c63]">{label}</dt>
+      <dt className="text-xs text-[#746c63]">{tr(label)}</dt>
       <dd className="mt-1 font-semibold text-[#211f1c]">{value}</dd>
     </div>
   );
@@ -956,9 +956,10 @@ function FormField({
   label: string;
   children: ReactNode;
 }) {
+  const { tr } = useLanguage();
   return (
     <div>
-      <label className="mb-2 block text-sm font-semibold">{label}</label>
+      <label className="mb-2 block text-sm font-semibold">{tr(label)}</label>
       {children}
     </div>
   );
@@ -973,6 +974,7 @@ function SideBenefit({
   title: string;
   description: string;
 }) {
+  const { tr } = useLanguage();
   return (
     <div className="relative z-10 flex items-start gap-4">
       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f7e9cc]">
@@ -980,9 +982,9 @@ function SideBenefit({
       </div>
 
       <div>
-        <p className="font-semibold">{title}</p>
+        <p className="font-semibold">{tr(title)}</p>
         <p className="mt-1 text-xs leading-5 text-[#746c63]">
-          {description}
+          {tr(description)}
         </p>
       </div>
     </div>
@@ -1002,6 +1004,7 @@ function ProcessStep({
   description: string;
   color: string;
 }) {
+  const { tr } = useLanguage();
   return (
     <article className="text-center">
       <div
@@ -1011,10 +1014,10 @@ function ProcessStep({
       </div>
 
       <h3 className="mt-5 font-serif text-lg font-bold">
-        {number}. {title}
+        {number}. {tr(title)}
       </h3>
 
-      <p className="mt-3 text-sm leading-6 text-[#686158]">{description}</p>
+      <p className="mt-3 text-sm leading-6 text-[#686158]">{tr(description)}</p>
     </article>
   );
 }

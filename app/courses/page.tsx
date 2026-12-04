@@ -1,3 +1,6 @@
+"use client";
+
+import { useLanguage } from "@/app/context/LanguageContext";
 import Image from "next/image";
 import Link from "next/link";
 import type { ElementType } from "react";
@@ -50,6 +53,7 @@ const faqs = [
 ];
 
 export default function CoursesPage() {
+  const { tr } = useLanguage();
   return (
     <>
       <Header />
@@ -62,37 +66,37 @@ export default function CoursesPage() {
           <div className="relative mx-auto grid min-h-[570px] max-w-7xl items-center gap-12 px-5 py-14 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
             <div className="relative z-10">
               <h1 className="max-w-xl font-serif text-5xl font-bold leading-[1.08] md:text-6xl">
-                Apprenez l’allemand, construisez <span className="text-[#df171d]">votre avenir</span>
+                {tr("Apprenez l’allemand, construisez")} <span className="text-[#df171d]">{tr("votre avenir")}</span>
               </h1>
               <p className="mt-6 max-w-lg text-base leading-8 text-[#686158]">
-                Progressez à votre rythme avec des cours d’allemand en présentiel, en ligne et en mode hybride, adaptés à tous les niveaux.
+                {tr("Progressez à votre rythme avec des cours d’allemand en présentiel, en ligne et en mode hybride, adaptés à tous les niveaux.")}
               </p>
               <Link href="#niveaux" className="mt-8 inline-flex items-center gap-2 rounded-lg bg-[#df171d] px-6 py-4 font-semibold text-white transition hover:bg-[#bd1117]">
-                Choisir mon niveau <ArrowRight size={18} />
+                {tr("Choisir mon niveau")} <ArrowRight size={18} />
               </Link>
             </div>
 
             <div className="relative min-h-[390px] md:min-h-[470px]">
               <div className="absolute inset-0 overflow-hidden rounded-[105px_18px_105px_18px]">
-                <Image src="/images/courses/hero-berlin.png" alt="Vue de Berlin" fill priority sizes="(max-width: 1024px) 100vw, 56vw" className="object-cover" />
+                <Image src="/images/courses/hero-berlin.png" alt={tr("Vue de Berlin")} fill priority sizes="(max-width: 1024px) 100vw, 56vw" className="object-cover" />
               </div>
-              <FloatingCard className="top-20" icon={BookOpen} title="De A1 à C1" text="Cours alignés sur le CECR et vos objectifs." />
-              <FloatingCard className="bottom-20" icon={Check} title="Formats flexibles" text="Présentiel, en ligne et hybride." />
+              <FloatingCard className="top-20" icon={BookOpen} title={tr("De A1 à C1")} text={tr("Cours alignés sur le CECR et vos objectifs.")} />
+              <FloatingCard className="bottom-20" icon={Check} title={tr("Formats flexibles")} text={tr("Présentiel, en ligne et hybride.")} />
             </div>
           </div>
         </section>
 
         <section className="mx-auto max-w-4xl px-5 py-16 text-center">
-          <h2 className="font-serif text-4xl font-bold">Bienvenue chez TCA !</h2>
+          <h2 className="font-serif text-4xl font-bold">{tr("Bienvenue chez TCA !")}</h2>
           <p className="mt-5 text-base leading-8 text-[#686158]">
-            Votre centre spécialisé en langue allemande. Nos deux enseignants certifiés niveau C1 vous accompagnent avec plus de 20 ans d’expérience académique et une solide connaissance du marché allemand.
+            {tr("Votre centre spécialisé en langue allemande. Nos deux enseignants certifiés niveau C1 vous accompagnent avec plus de 20 ans d’expérience académique et une solide connaissance du marché allemand.")}
           </p>
           <TitleLine centered />
         </section>
 
         <section id="niveaux" className="mx-auto max-w-7xl px-5 pb-20 lg:px-8">
           <div className="text-center">
-            <h2 className="font-serif text-4xl font-bold">Choisissez votre niveau</h2>
+            <h2 className="font-serif text-4xl font-bold">{tr("Choisissez votre niveau")}</h2>
             <TitleLine centered />
           </div>
 
@@ -100,7 +104,7 @@ export default function CoursesPage() {
             {courses.map((course, index) => (
               <article key={course.level} className="group overflow-hidden rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] shadow-sm transition duration-300 hover:-translate-y-2 hover:shadow-[0_20px_45px_rgba(71,53,35,0.14)]">
                 <div className="relative h-52 overflow-hidden">
-                  <Image src={course.image} alt={`Ville allemande pour le niveau ${course.level}`} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-cover transition duration-500 group-hover:scale-105" />
+                  <Image src={course.image} alt={tr("Ville allemande pour le niveau {level}", { level: course.level })} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-cover transition duration-500 group-hover:scale-105" />
                   <span className={`absolute bottom-0 left-0 px-4 py-2 text-lg font-bold text-white ${index < 4 ? "bg-[#e7aa18]" : index < 8 ? "bg-[#df171d]" : "bg-[#171717]"}`}>
                     {course.level}
                   </span>
@@ -108,13 +112,13 @@ export default function CoursesPage() {
 
                 <div className="p-5">
                   <p className="text-2xl font-bold">{course.price} TND</p>
-                  <p className="mt-1 text-xs text-[#746c63]">TTC / sous-niveau</p>
+                  <p className="mt-1 text-xs text-[#746c63]">{tr("TTC / sous-niveau")}</p>
                   <p className="mt-4 flex items-center gap-2 font-medium"><Clock3 size={17} /> {course.hours} h</p>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    {["Présentiel", "En ligne", "Hybride"].map((format) => <span key={format} className="rounded-md border border-[#e6d8c7] bg-[#fbf7f0] px-2.5 py-1 text-[11px] text-[#686158]">{format}</span>)}
+                    {["Présentiel", "En ligne", "Hybride"].map((format) => <span key={format} className="rounded-md border border-[#e6d8c7] bg-[#fbf7f0] px-2.5 py-1 text-[11px] text-[#686158]">{tr(format)}</span>)}
                   </div>
                   <div className="mt-5 flex justify-end">
-                    <Link href={`/registration?level=${course.level}`} aria-label={`S’inscrire au niveau ${course.level}`} className="flex h-10 w-10 items-center justify-center rounded-full border border-[#df171d] text-[#df171d] transition group-hover:bg-[#df171d] group-hover:text-white">
+                    <Link href={`/registration?level=${course.level}`} aria-label={tr("S’inscrire au niveau {level}", { level: course.level })} className="flex h-10 w-10 items-center justify-center rounded-full border border-[#df171d] text-[#df171d] transition group-hover:bg-[#df171d] group-hover:text-white">
                       <ArrowRight size={17} />
                     </Link>
                   </div>
@@ -128,21 +132,21 @@ export default function CoursesPage() {
           {formats.map(({ icon: Icon, title, text }) => (
             <article key={title} className="flex items-start gap-5 rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-7 shadow-sm">
               <Icon className="shrink-0 text-[#df171d]" size={38} strokeWidth={1.7} />
-              <div><h3 className="font-serif text-xl font-bold">{title}</h3><p className="mt-2 text-sm leading-6 text-[#746c63]">{text}</p><TitleLine /></div>
+              <div><h3 className="font-serif text-xl font-bold">{tr(title)}</h3><p className="mt-2 text-sm leading-6 text-[#746c63]">{tr(text)}</p><TitleLine /></div>
             </article>
           ))}
         </section>
 
         <section className="border-y border-[#e6d8c7] bg-[#efe4d5]">
           <div className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
-            <div className="text-center"><h2 className="font-serif text-4xl font-bold">Comment ça marche ?</h2><TitleLine centered /></div>
+            <div className="text-center"><h2 className="font-serif text-4xl font-bold">{tr("Comment ça marche ?")}</h2><TitleLine centered /></div>
             <div className="relative mt-12 grid gap-10 md:grid-cols-2 lg:grid-cols-4">
               <div className="pointer-events-none absolute left-[12%] right-[12%] top-8 hidden border-t border-dashed border-[#d8c3ab] lg:block" />
               {steps.map(({ icon: Icon, title, text }, index) => (
                 <article key={title} className="relative text-center">
                   <div className={`relative z-10 mx-auto flex h-16 w-16 items-center justify-center rounded-full ${index === 1 ? "bg-[#e7aa18]" : index === 2 ? "bg-[#df171d] text-white" : index === 3 ? "bg-[#171717] text-white" : "bg-[#f7e9cc]"}`}><Icon size={27} /></div>
-                  <h3 className="mt-5 font-serif text-lg font-bold">{index + 1}. {title}</h3>
-                  <p className="mx-auto mt-3 max-w-[230px] text-sm leading-6 text-[#686158]">{text}</p>
+                  <h3 className="mt-5 font-serif text-lg font-bold">{index + 1}. {tr(title)}</h3>
+                  <p className="mx-auto mt-3 max-w-[230px] text-sm leading-6 text-[#686158]">{tr(text)}</p>
                 </article>
               ))}
             </div>
@@ -150,12 +154,12 @@ export default function CoursesPage() {
         </section>
 
         <section className="mx-auto max-w-5xl px-5 py-20">
-          <div className="text-center"><h2 className="font-serif text-4xl font-bold">Questions fréquentes</h2><TitleLine centered /></div>
+          <div className="text-center"><h2 className="font-serif text-4xl font-bold">{tr("Questions fréquentes")}</h2><TitleLine centered /></div>
           <div className="mt-9 space-y-3">
             {faqs.map((faq) => (
               <details key={faq.question} className="group rounded-xl border border-[#e6d8c7] bg-[#fffdf8] px-6 py-4 shadow-sm">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">{faq.question}<span className="text-2xl text-[#df171d] transition group-open:rotate-45">+</span></summary>
-                <p className="mt-4 border-t border-[#e6d8c7] pt-4 text-sm leading-7 text-[#686158]">{faq.answer}</p>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">{tr(faq.question)}<span className="text-2xl text-[#df171d] transition group-open:rotate-45">+</span></summary>
+                <p className="mt-4 border-t border-[#e6d8c7] pt-4 text-sm leading-7 text-[#686158]">{tr(faq.answer)}</p>
               </details>
             ))}
           </div>
@@ -163,8 +167,8 @@ export default function CoursesPage() {
 
         <section className="bg-[#df171d] px-5 py-7 text-white">
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-center gap-6 md:flex-row">
-            <h2 className="font-serif text-2xl font-bold">Votre parcours en allemand commence ici.</h2>
-            <Link href="/registration" className="flex items-center gap-2 rounded-lg border border-white px-6 py-3 font-semibold">S’inscrire maintenant <ArrowRight size={17} /></Link>
+            <h2 className="font-serif text-2xl font-bold">{tr("Votre parcours en allemand commence ici.")}</h2>
+            <Link href="/registration" className="flex items-center gap-2 rounded-lg border border-white px-6 py-3 font-semibold">{tr("S’inscrire maintenant")} <ArrowRight size={17} /></Link>
           </div>
         </section>
       </main>
@@ -179,9 +183,10 @@ function TitleLine({ centered = false }: { centered?: boolean }) {
 }
 
 function FloatingCard({ icon: Icon, title, text, className }: { icon: ElementType; title: string; text: string; className: string }) {
+  const { tr } = useLanguage();
   return (
     <div className={`absolute left-4 z-10 w-52 rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-5 shadow-xl md:-left-14 ${className}`}>
-      <div className="flex gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#df171d] text-white"><Icon size={20} /></div><div><p className="font-serif font-bold">{title}</p><p className="mt-1 text-xs leading-5 text-[#746c63]">{text}</p></div></div>
+      <div className="flex gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#df171d] text-white"><Icon size={20} /></div><div><p className="font-serif font-bold">{tr(title)}</p><p className="mt-1 text-xs leading-5 text-[#746c63]">{tr(text)}</p></div></div>
       <TitleLine />
     </div>
   );

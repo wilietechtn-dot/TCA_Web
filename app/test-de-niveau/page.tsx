@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/app/context/LanguageContext";
+
 import React, { useState } from "react";
 import Link from "next/link";
 import SiteLayout from "@/components/layout/(site)/layout";
@@ -121,6 +123,7 @@ const SAMPLE_QUESTIONS: QuizQuestion[] = [
 ];
 
 export default function LevelTestPage() {
+  const { tr } = useLanguage();
   const [step, setStep] = useState<"intro" | "quiz" | "result">("intro");
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
@@ -222,21 +225,20 @@ export default function LevelTestPage() {
               {/* Badge rouge */}
               <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-[#df171d] px-4 py-1.5 text-xs font-bold text-white shadow-sm">
                 <BarChart2 className="h-3.5 w-3.5 stroke-[2.5]" />
-                <span>Test de niveau</span>
+                <span>{tr("Test de niveau")}</span>
               </div>
 
               {/* Titre principal */}
               <h1 className="font-serif text-5xl leading-[1.06] font-bold tracking-tight text-[#211f1c] sm:text-[62px]">
-                Découvrez votre
+                {tr("Découvrez votre")}
                 <span className="mt-1 block text-[#211f1c]">
-                  niveau d&apos;<span className="text-[#df171d]">allemand</span>
+                  {tr("niveau d'")}<span className="text-[#df171d]">{tr("allemand")}</span>
                 </span>
               </h1>
 
               {/* Sous-titre */}
               <p className="mt-5 max-w-[430px] text-lg leading-8 text-[#686158]">
-                Passez notre test de niveau en ligne et obtenez une évaluation
-                précise de votre niveau en allemand (A1 à C1).
+                {tr("Passez notre test de niveau en ligne et obtenez une évaluation précise de votre niveau en allemand (A1 à C1).")}
               </p>
 
               {/* Trait rouge */}
@@ -260,7 +262,7 @@ export default function LevelTestPage() {
                 <div className="relative h-[260px] overflow-hidden rounded-bl-[120px] border border-[#e6d8c7] bg-[#fbf7f0] shadow-md sm:h-[315px] sm:rounded-bl-[160px]">
                   <img
                     src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1200&q=85"
-                    alt="Étudiante souriante préparant son test d'allemand sur ordinateur"
+                    alt={tr("Étudiante souriante préparant son test d'allemand sur ordinateur")}
                     className="h-full w-full object-cover object-[50%_25%]"
                   />
                   {/* Dégradé doux vers le fond */}
@@ -311,7 +313,7 @@ export default function LevelTestPage() {
                             isCurrent ? "text-[#df171d]" : "text-[#686158]"
                           }`}
                         >
-                          {item.label}
+                          {tr(item.label)}
                         </span>
                       </div>
                     );
@@ -334,19 +336,18 @@ export default function LevelTestPage() {
                     <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
                       <div className="max-w-sm">
                         <h2 className="font-serif text-2xl font-bold text-[#211f1c] sm:text-[28px]">
-                          Prêt à commencer ?
+                          {tr("Prêt à commencer ?")}
                         </h2>
                         <p className="mt-3 text-sm leading-6 text-[#686158]">
-                          Ce test comprend{" "}
+                          {tr("Ce test comprend")}{" "}
                           <strong className="font-bold text-[#df171d]">
-                            20 questions
+                            {tr("20 questions")}
                           </strong>{" "}
-                          et vous prendra environ{" "}
+                          {tr("et vous prendra environ")}{" "}
                           <strong className="font-bold text-[#df171d]">
-                            10 à 15 minutes
+                            {tr("10 à 15 minutes")}
                           </strong>
-                          . Répondez à chaque question pour connaître votre
-                          niveau.
+                          {tr(". Répondez à chaque question pour connaître votre niveau.")}
                         </p>
                       </div>
 
@@ -355,19 +356,19 @@ export default function LevelTestPage() {
                           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#df171d] text-white">
                             <Check className="h-3 w-3 stroke-[3]" />
                           </span>
-                          <span>Test rapide et précis</span>
+                          <span>{tr("Test rapide et précis")}</span>
                         </li>
                         <li className="flex items-center gap-2.5">
                           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#df171d] text-white">
                             <Check className="h-3 w-3 stroke-[3]" />
                           </span>
-                          <span>Résultat immédiat</span>
+                          <span>{tr("Résultat immédiat")}</span>
                         </li>
                         <li className="flex items-center gap-2.5">
                           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#df171d] text-white">
                             <Check className="h-3 w-3 stroke-[3]" />
                           </span>
-                          <span>Conseils personnalisés</span>
+                          <span>{tr("Conseils personnalisés")}</span>
                         </li>
                       </ul>
                     </div>
@@ -381,7 +382,7 @@ export default function LevelTestPage() {
                       className="inline-flex items-center justify-center gap-2.5 rounded-xl bg-[#df171d] px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-[#df171d]/15 transition hover:bg-[#bd1117]"
                     >
                       <Play className="h-4 w-4 fill-current" />
-                      <span>Commencer le test</span>
+                      <span>{tr("Commencer le test")}</span>
                       <ArrowRight className="h-4 w-4" />
                     </button>
                   </div>
@@ -393,10 +394,10 @@ export default function LevelTestPage() {
                 <div className="space-y-6">
                   <div className="flex items-center justify-between text-xs font-semibold text-[#686158]">
                     <span>
-                      Question {currentIndex + 1} sur {totalQuestions}
+                      {tr("Question")} {currentIndex + 1} {tr("sur")} {totalQuestions}
                     </span>
                     <span className="rounded-full bg-[#fbf2e5] px-3 py-1 text-[#df171d]">
-                      Niveau cible : {currentQuestion.level}
+                      {tr("Niveau cible :")} {currentQuestion.level}
                     </span>
                   </div>
 
@@ -410,7 +411,7 @@ export default function LevelTestPage() {
                   </div>
 
                   <h2 className="font-serif text-lg font-bold text-[#211f1c] sm:text-xl">
-                    {currentQuestion.prompt}
+                    {tr(currentQuestion.prompt)}
                   </h2>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -441,7 +442,7 @@ export default function LevelTestPage() {
                       disabled={currentIndex === 0}
                       className="rounded-xl border border-[#d6c4b0] px-6 py-3 text-xs font-bold text-[#211f1c] transition hover:bg-[#fbf7f0] disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm"
                     >
-                      Retour
+                      {tr("Retour")}
                     </button>
 
                     <button
@@ -452,8 +453,8 @@ export default function LevelTestPage() {
                     >
                       <span>
                         {currentIndex + 1 === totalQuestions
-                          ? "Voir mon résultat"
-                          : "Question suivante"}
+                          ? tr("Voir mon résultat")
+                          : tr("Question suivante")}
                       </span>
                       <ArrowRight className="h-4 w-4" />
                     </button>
@@ -466,19 +467,19 @@ export default function LevelTestPage() {
                 <div className="space-y-6 text-center">
                   <div className="mx-auto inline-flex items-center gap-2 rounded-full bg-[#fbf2e5] px-4 py-1.5 text-xs font-bold text-[#df171d]">
                     <Sparkles className="h-4 w-4" />
-                    <span>ÉVALUATION TERMINÉE</span>
+                    <span>{tr("ÉVALUATION TERMINÉE")}</span>
                   </div>
 
                   <div>
                     <h2 className="font-serif text-2xl font-bold text-[#211f1c] sm:text-3xl">
-                      Niveau estimé :{" "}
+                      {tr("Niveau estimé :")}{" "}
                       <span className="text-[#df171d]">
-                        {estimatedLevel.code} — {estimatedLevel.label}
+                        {estimatedLevel.code} — {tr(estimatedLevel.label)}
                       </span>
                     </h2>
                     <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-[#686158]">
-                      Score : <strong className="text-[#211f1c]">{finalScore}</strong> /{" "}
-                      {totalQuestions} • {estimatedLevel.description}
+                      {tr("Score :")} <strong className="text-[#211f1c]">{finalScore}</strong> /{" "}
+                      {totalQuestions} • {tr(estimatedLevel.description)}
                     </p>
                   </div>
 
@@ -487,7 +488,7 @@ export default function LevelTestPage() {
                       href="/consultation"
                       className="inline-flex items-center gap-2 rounded-xl bg-[#df171d] px-6 py-3.5 text-xs font-bold text-white shadow-lg shadow-[#df171d]/15 transition hover:bg-[#bd1117] sm:text-sm"
                     >
-                      <span>Prendre une consultation</span>
+                      <span>{tr("Prendre une consultation")}</span>
                       <ArrowRight className="h-4 w-4" />
                     </Link>
 
@@ -497,7 +498,7 @@ export default function LevelTestPage() {
                       className="inline-flex items-center gap-2 rounded-xl border border-[#d6c4b0] bg-[#fffdf8] px-5 py-3.5 text-xs font-bold text-[#211f1c] transition hover:bg-[#fbf7f0] sm:text-sm"
                     >
                       <RotateCcw className="h-4 w-4" />
-                      <span>Refaire le test</span>
+                      <span>{tr("Refaire le test")}</span>
                     </button>
                   </div>
                 </div>
@@ -508,7 +509,7 @@ export default function LevelTestPage() {
             <aside className="flex flex-col justify-center rounded-2xl border border-[#e6d8c7] bg-[#fffdf8]/95 p-6 shadow-sm sm:p-7 lg:col-span-4">
               <div className="mb-5 border-b border-[#e6d8c7] pb-4 text-center">
                 <h2 className="font-serif text-xl font-bold text-[#211f1c]">
-                  Niveaux proposés
+                  {tr("Niveaux proposés")}
                 </h2>
                 <div className="mx-auto mt-2 h-0.5 w-8 bg-[#df171d]" />
               </div>
@@ -525,7 +526,7 @@ export default function LevelTestPage() {
                       {lvl.code}
                     </span>
                     <span className="text-[15px] font-semibold text-[#211f1c]">
-                      {lvl.label}
+                      {tr(lvl.label)}
                     </span>
                   </div>
                 ))}
@@ -537,21 +538,21 @@ export default function LevelTestPage() {
           <div className="relative z-20 mx-auto mt-10 flex max-w-4xl flex-col items-center justify-center gap-4 text-xs font-semibold text-[#211f1c] sm:flex-row sm:gap-8 sm:text-sm">
             <div className="flex items-center gap-2.5">
               <GraduationCap className="h-5 w-5 text-[#df171d]" />
-              <span>Une évaluation fiable</span>
+              <span>{tr("Une évaluation fiable")}</span>
             </div>
 
             <span className="hidden h-4 w-[1px] bg-[#e6d8c7] sm:inline-block" />
 
             <div className="flex items-center gap-2.5">
               <Zap className="h-5 w-5 text-[#e7aa18]" />
-              <span>En quelques minutes</span>
+              <span>{tr("En quelques minutes")}</span>
             </div>
 
             <span className="hidden h-4 w-[1px] bg-[#e6d8c7] sm:inline-block" />
 
             <div className="flex items-center gap-2.5">
               <Trophy className="h-5 w-5 text-[#df171d]" />
-              <span>Améliorez votre parcours</span>
+              <span>{tr("Améliorez votre parcours")}</span>
             </div>
           </div>
         </div>

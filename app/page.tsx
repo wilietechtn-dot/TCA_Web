@@ -1,3 +1,6 @@
+"use client";
+
+import { useLanguage } from "@/app/context/LanguageContext";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -83,6 +86,7 @@ const steps = [
 ];
 
 export default function HomePage() {
+  const { tr } = useLanguage();
   return (
     <>
       <Header />
@@ -102,13 +106,12 @@ export default function HomePage() {
               </p>
 
               <h1 className="mt-5 max-w-xl font-serif text-5xl font-bold leading-[1.05] text-[#171717] md:text-6xl">
-                Construisez votre avenir{" "}
-                <span className="text-[#df171d]">en Allemagne</span>
+                {tr("Construisez votre avenir")}{" "}
+                <span className="text-[#df171d]">{tr("en Allemagne")}</span>
               </h1>
 
               <p className="mt-6 max-w-xl text-base leading-8 text-[#686158]">
-                Apprenez l’allemand et préparez votre projet avec un
-                accompagnement complet, de la formation jusqu’au départ.
+                {tr("Apprenez l’allemand et préparez votre projet avec un accompagnement complet, de la formation jusqu’au départ.")}
               </p>
 
               <div className="mt-8 flex flex-col gap-4 sm:flex-row">
@@ -116,7 +119,7 @@ export default function HomePage() {
                   href="/registration"
                   className="flex items-center justify-center gap-2 rounded-lg bg-[#df171d] px-6 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
                 >
-                  Commencer maintenant
+                  {tr("Commencer maintenant")}
                   <ArrowRight size={18} />
                 </Link>
 
@@ -124,7 +127,7 @@ export default function HomePage() {
                   href="#services"
                   className="flex items-center justify-center gap-2 rounded-lg border border-[#df171d] bg-[#fffdf8] px-6 py-4 font-semibold text-[#df171d] transition hover:bg-[#f8e8e5]"
                 >
-                  Découvrir nos services
+                  {tr("Découvrir nos services")}
                   <ArrowRight size={18} />
                 </Link>
               </div>
@@ -134,7 +137,7 @@ export default function HomePage() {
               <div className="absolute inset-0 overflow-hidden rounded-[100px_20px_100px_20px] shadow-lg">
                 <Image
                   src="/images/home-hero.png"
-                  alt="Étudiante de Tunisian Careers Academy"
+                  alt={tr("Étudiante de Tunisian Careers Academy")}
                   fill
                   priority
                   sizes="(max-width: 1024px) 100vw, 55vw"
@@ -148,10 +151,10 @@ export default function HomePage() {
                 </div>
 
                 <div>
-                  <p className="font-serif font-bold">De A1 à C1</p>
+                  <p className="font-serif font-bold">{tr("De A1 à C1")}</p>
 
                   <span className="text-xs text-[#746c63]">
-                    Cours adaptés à votre niveau
+                    {tr("Cours adaptés à votre niveau")}
                   </span>
                 </div>
               </div>
@@ -162,10 +165,10 @@ export default function HomePage() {
                 </div>
 
                 <div>
-                  <p className="font-serif font-bold">Formats flexibles</p>
+                  <p className="font-serif font-bold">{tr("Formats flexibles")}</p>
 
                   <span className="text-xs text-[#746c63]">
-                    Présentiel, en ligne et hybride
+                    {tr("Présentiel, en ligne et hybride")}
                   </span>
                 </div>
               </div>
@@ -188,10 +191,10 @@ export default function HomePage() {
                 className="border-b border-[#eadfd2] p-7 text-center last:border-0 sm:border-r sm:last:border-r-0"
               >
                 <strong className="text-2xl text-[#211f1c]">
-                  {value}
+                  {tr(value)}
                 </strong>
 
-                <p className="mt-2 text-xs text-[#746c63]">{label}</p>
+                <p className="mt-2 text-xs text-[#746c63]">{tr(label)}</p>
               </div>
             ))}
           </div>
@@ -205,18 +208,17 @@ export default function HomePage() {
         >
           <div className="mb-12 text-center">
             <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
-              NOS SERVICES
+              {tr("NOS SERVICES")}
             </p>
 
             <h2 className="mt-3 font-serif text-4xl font-bold">
-              Un accompagnement complet
+              {tr("Un accompagnement complet")}
             </h2>
 
             <div className="mx-auto mt-4 h-0.5 w-20 bg-gradient-to-r from-[#171717] via-[#df171d] to-[#e7aa18]" />
 
             <p className="mx-auto mt-5 max-w-2xl leading-7 text-[#686158]">
-              Une équipe dédiée vous accompagne dans toutes les étapes de votre
-              projet d’études ou de carrière en Allemagne.
+              {tr("Une équipe dédiée vous accompagne dans toutes les étapes de votre projet d’études ou de carrière en Allemagne.")}
             </p>
           </div>
 
@@ -234,13 +236,13 @@ export default function HomePage() {
                   </div>
 
                   <h3 className="mt-5 font-serif text-xl font-bold">
-                    {service.title}
+                    {tr(service.title)}
                   </h3>
 
                   <div className="mt-3 h-0.5 w-10 bg-[#e7aa18]" />
 
                   <p className="mt-4 min-h-24 text-sm leading-6 text-[#686158]">
-                    {service.description}
+                    {tr(service.description)}
                   </p>
 
                   <Link
@@ -251,7 +253,7 @@ export default function HomePage() {
                           ? "/dossier"
                           : "/contact"
                     }
-                    aria-label={`Découvrir ${service.title}`}
+                    aria-label={tr("Découvrir {title}", { title: tr(service.title) })}
                     className="ml-auto mt-4 flex h-10 w-10 items-center justify-center rounded-full border border-[#df171d] text-[#df171d] transition group-hover:bg-[#df171d] group-hover:text-white"
                   >
                     <ArrowRight size={17} />
@@ -270,16 +272,15 @@ export default function HomePage() {
               <div className="h-0.5 w-10 bg-[#df171d]" />
 
               <h2 className="mt-5 font-serif text-4xl font-bold">
-                Cours d’allemand
+                {tr("Cours d’allemand")}
 
                 <span className="mt-2 block text-2xl text-[#df171d]">
-                  De A1 à C1
+                  {tr("De A1 à C1")}
                 </span>
               </h2>
 
               <p className="mt-5 leading-7 text-[#686158]">
-                Des cours modernes, efficaces et adaptés à votre rythme et à
-                vos objectifs.
+                {tr("Des cours modernes, efficaces et adaptés à votre rythme et à vos objectifs.")}
               </p>
 
               <div className="mt-7 space-y-4">
@@ -298,7 +299,7 @@ export default function HomePage() {
                       className="shrink-0 text-[#e7aa18]"
                     />
 
-                    {item}
+                    {tr(item)}
                   </p>
                 ))}
               </div>
@@ -307,7 +308,7 @@ export default function HomePage() {
                 href="/courses"
                 className="mt-8 inline-flex items-center gap-2 rounded-lg bg-[#df171d] px-6 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
               >
-                Découvrir les cours
+                {tr("Découvrir les cours")}
                 <ArrowRight size={17} />
               </Link>
             </div>
@@ -315,7 +316,7 @@ export default function HomePage() {
             <div className="relative min-h-[380px]">
               <Image
                 src="/images/german-course.png"
-                alt="Étudiant suivant un cours d’allemand"
+                alt={tr("Étudiant suivant un cours d’allemand")}
                 fill
                 sizes="(max-width: 1024px) 100vw, 60vw"
                 className="object-cover"
@@ -330,11 +331,11 @@ export default function HomePage() {
           <div className="mx-auto max-w-7xl px-5 py-24 lg:px-8">
             <div className="mb-14 text-center">
               <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
-                POURQUOI NOUS CHOISIR ?
+                {tr("POURQUOI NOUS CHOISIR ?")}
               </p>
 
               <h2 className="mt-3 font-serif text-4xl font-bold">
-                Un accompagnement clair à chaque étape
+                {tr("Un accompagnement clair à chaque étape")}
               </h2>
 
               <div className="mx-auto mt-4 h-0.5 w-20 bg-gradient-to-r from-[#171717] via-[#df171d] to-[#e7aa18]" />
@@ -355,11 +356,11 @@ export default function HomePage() {
                     </div>
 
                     <h3 className="mt-5 font-serif text-xl font-bold">
-                      {step.number}. {step.title}
+                      {step.number}. {tr(step.title)}
                     </h3>
 
                     <p className="mx-auto mt-3 max-w-[240px] text-sm leading-6 text-[#686158]">
-                      {step.description}
+                      {tr(step.description)}
                     </p>
                   </article>
                 );
@@ -374,15 +375,15 @@ export default function HomePage() {
           <div className="flex flex-col items-start justify-between gap-8 rounded-3xl border border-[#e6d8c7] bg-[#fffdf8] p-8 shadow-sm md:flex-row md:items-center md:p-12">
             <div>
               <p className="text-sm font-semibold tracking-[0.12em] text-[#df171d]">
-                BESOIN D’INFORMATIONS ?
+                {tr("BESOIN D’INFORMATIONS ?")}
               </p>
 
               <h2 className="mt-3 font-serif text-3xl font-bold">
-                Commencez votre projet avec TCA
+                {tr("Commencez votre projet avec TCA")}
               </h2>
 
               <p className="mt-3 text-[#686158]">
-                Notre équipe est disponible pour répondre à vos questions.
+                {tr("Notre équipe est disponible pour répondre à vos questions.")}
               </p>
 
               <p className="mt-4 flex items-center gap-2 text-sm text-[#746c63]">
@@ -395,7 +396,7 @@ export default function HomePage() {
               href="/contact"
               className="flex items-center gap-2 rounded-lg bg-[#df171d] px-7 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
             >
-              Nous contacter
+              {tr("Nous contacter")}
               <ArrowRight size={18} />
             </Link>
           </div>

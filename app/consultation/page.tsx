@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/app/context/LanguageContext";
+
 import React, { useRef, useState, type FormEvent, type ChangeEvent } from "react";
 import Image from "next/image";
 import SiteLayout from "@/components/layout/(site)/layout";
@@ -33,6 +35,7 @@ interface ConsultationFormData {
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 Mo
 
 export default function ConsultationPage() {
+  const { tr } = useLanguage();
   const [formData, setFormData] = useState<ConsultationFormData>({
     fullName: "",
     email: "",
@@ -252,17 +255,16 @@ export default function ConsultationPage() {
             <div className="lg:col-span-5 lg:pt-4">
               <div className="mb-6 inline-flex items-center gap-2.5 rounded-full border border-[#e6d8c7] bg-[#fffdf8] px-4 py-2 text-xs font-bold tracking-wider text-[#df171d] uppercase shadow-xs">
                 <Headset className="h-4 w-4 stroke-[2.2]" />
-                <span>CONSULTATION PERSONNALISÉE</span>
+                <span>{tr("CONSULTATION PERSONNALISÉE")}</span>
               </div>
 
               <h1 className="font-serif text-5xl leading-[1.08] font-bold tracking-tight text-[#211f1c] sm:text-6xl">
-                Prenez votre{" "}
-                <span className="mt-1 block text-[#df171d]">consultation</span>
+                {tr("Prenez votre")}{" "}
+                <span className="mt-1 block text-[#df171d]">{tr("consultation")}</span>
               </h1>
 
               <p className="mt-6 max-w-md text-lg leading-8 text-[#686158]">
-                Bénéficiez d&apos;un accompagnement personnalisé avec nos
-                experts pour choisir le meilleur parcours d&apos;apprentissage.
+                {tr("Bénéficiez d'un accompagnement personnalisé avec nos experts pour choisir le meilleur parcours d'apprentissage.")}
               </p>
 
               <div className="mt-4 h-1 w-20 rounded-full bg-[#df171d]" />
@@ -274,9 +276,9 @@ export default function ConsultationPage() {
                   </div>
                   <div>
                     <h2 className="font-serif text-lg font-bold text-[#211f1c]">
-                      Conseils personnalisés
+                      {tr("Conseils personnalisés")}
                     </h2>
-                    <p className="text-sm text-[#686158]">par nos experts</p>
+                    <p className="text-sm text-[#686158]">{tr("par nos experts")}</p>
                   </div>
                 </div>
 
@@ -286,10 +288,10 @@ export default function ConsultationPage() {
                   </div>
                   <div>
                     <h2 className="font-serif text-lg font-bold text-[#211f1c]">
-                      Orientation adaptée
+                      {tr("Orientation adaptée")}
                     </h2>
                     <p className="text-sm text-[#686158]">
-                      à votre niveau et vos objectifs
+                      {tr("à votre niveau et vos objectifs")}
                     </p>
                   </div>
                 </div>
@@ -300,9 +302,9 @@ export default function ConsultationPage() {
                   </div>
                   <div>
                     <h2 className="font-serif text-lg font-bold text-[#211f1c]">
-                      Un accompagnement
+                      {tr("Un accompagnement")}
                     </h2>
-                    <p className="text-sm text-[#686158]">à chaque étape</p>
+                    <p className="text-sm text-[#686158]">{tr("à chaque étape")}</p>
                   </div>
                 </div>
               </div>
@@ -314,7 +316,7 @@ export default function ConsultationPage() {
                 <div className="relative h-[300px] overflow-hidden rounded-bl-[140px] border-b-[10px] border-l-[10px] border-[#df171d] bg-[#fffdf8] shadow-xl sm:h-[360px] sm:rounded-bl-[180px]">
                   <Image
                     src="/images/image.png"
-                    alt="Conseillère Tunisian Careers Academy en entretien"
+                    alt={tr("Conseillère Tunisian Careers Academy en entretien")}
                     fill
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 70vw, 60vw"
                     className="h-full w-full object-cover object-center"
@@ -325,7 +327,7 @@ export default function ConsultationPage() {
                     <div className="relative h-8 w-8">
                       <Image
                         src="/images/logo-tca.png"
-                        alt="Logo TCA"
+                        alt={tr("Logo TCA")}
                         fill
                         sizes="32px"
                         className="object-contain"
@@ -350,10 +352,10 @@ export default function ConsultationPage() {
                   </div>
                   <div>
                     <h2 className="font-serif text-xl font-bold text-[#211f1c] sm:text-2xl">
-                      Réservez votre consultation
+                      {tr("Réservez votre consultation")}
                     </h2>
                     <p className="mt-0.5 text-xs text-[#686158] sm:text-sm">
-                      Tous les champs, CV et diplôme sont obligatoires (1 demande / e-mail)
+                      {tr("Tous les champs, CV et diplôme sont obligatoires (1 demande / e-mail)")}
                     </p>
                   </div>
                 </div>
@@ -367,8 +369,7 @@ export default function ConsultationPage() {
                   >
                     <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
                     <span>
-                      Votre demande de consultation a bien été envoyée ! Un
-                      conseiller TCA vous contactera rapidement.
+                      {tr("Votre demande de consultation a bien été envoyée ! Un conseiller TCA vous contactera rapidement.")}
                     </span>
                   </div>
                 )}
@@ -378,7 +379,7 @@ export default function ConsultationPage() {
                     role="alert"
                     className="mb-5 rounded-xl border border-[#df171d]/25 bg-[#df171d]/5 p-4 text-sm font-medium text-[#bd1117]"
                   >
-                    {errorMsg}
+                    {tr(errorMsg)}
                   </div>
                 )}
 
@@ -392,7 +393,7 @@ export default function ConsultationPage() {
                         required
                         value={formData.fullName}
                         onChange={handleChange}
-                        placeholder="Nom complet *"
+                        placeholder={tr("Nom complet *")}
                         className="w-full rounded-xl border border-[#e6d8c7] bg-[#fffdf8] py-3 pr-4 pl-10 text-sm text-[#211f1c] placeholder-[#9b9186] transition outline-none hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                       />
                     </div>
@@ -405,7 +406,7 @@ export default function ConsultationPage() {
                         required
                         value={formData.email}
                         onChange={handleChange}
-                        placeholder="Adresse e-mail (unique) *"
+                        placeholder={tr("Adresse e-mail (unique) *")}
                         className="w-full rounded-xl border border-[#e6d8c7] bg-[#fffdf8] py-3 pr-4 pl-10 text-sm text-[#211f1c] placeholder-[#9b9186] transition outline-none hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                       />
                     </div>
@@ -420,7 +421,7 @@ export default function ConsultationPage() {
                         required
                         value={formData.phone}
                         onChange={handleChange}
-                        placeholder="Numéro de téléphone *"
+                        placeholder={tr("Numéro de téléphone *")}
                         className="w-full rounded-xl border border-[#e6d8c7] bg-[#fffdf8] py-3 pr-4 pl-10 text-sm text-[#211f1c] placeholder-[#9b9186] transition outline-none hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                       />
                     </div>
@@ -435,14 +436,14 @@ export default function ConsultationPage() {
                         className="w-full appearance-none rounded-xl border border-[#e6d8c7] bg-[#fffdf8] py-3 pr-9 pl-10 text-sm text-[#211f1c] transition outline-none hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                       >
                         <option value="" disabled>
-                          Votre niveau d&apos;allemand *
+                          {tr("Votre niveau d'allemand *")}
                         </option>
-                        <option value="debutant">Débutant (A0)</option>
-                        <option value="A1">A1 - Élémentaire</option>
-                        <option value="A2">A2 - Pré-intermédiaire</option>
-                        <option value="B1">B1 - Intermédiaire</option>
-                        <option value="B2">B2 - Avancé</option>
-                        <option value="C1">C1 - Autonome</option>
+                        <option value="debutant">{tr("Débutant (A0)")}</option>
+                        <option value="A1">{tr("A1 - Élémentaire")}</option>
+                        <option value="A2">{tr("A2 - Pré-intermédiaire")}</option>
+                        <option value="B1">{tr("B1 - Intermédiaire")}</option>
+                        <option value="B2">{tr("B2 - Avancé")}</option>
+                        <option value="C1">{tr("C1 - Autonome")}</option>
                       </select>
                       <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-[#686158]" />
                     </div>
@@ -465,12 +466,12 @@ export default function ConsultationPage() {
                           </div>
                           <div className="min-w-0">
                             <p className="truncate text-xs font-bold text-[#211f1c]">
-                              {cvFile ? cvFile.name : "Importer votre CV *"}
+                              {cvFile ? cvFile.name : tr("Importer votre CV *")}
                             </p>
                             <p className="truncate text-[11px] text-[#686158]">
                               {cvFile
-                                ? `${(cvFile.size / 1024 / 1024).toFixed(2)} Mo`
-                                : "PDF, JPG, PNG · max 5 Mo"}
+                                ? tr("{size} Mo", { size: (cvFile.size / 1024 / 1024).toFixed(2) })
+                                : tr("PDF, JPG, PNG · max 5 Mo")}
                             </p>
                           </div>
                         </div>
@@ -482,7 +483,7 @@ export default function ConsultationPage() {
                               e.preventDefault();
                               clearCv();
                             }}
-                            aria-label="Supprimer le CV"
+                            aria-label={tr("Supprimer le CV")}
                             className="rounded-full p-1 text-[#686158] hover:bg-[#e6d8c7] hover:text-[#df171d]"
                           >
                             <X className="h-3.5 w-3.5" />
@@ -524,12 +525,12 @@ export default function ConsultationPage() {
                             <p className="truncate text-xs font-bold text-[#211f1c]">
                               {diplomaFile
                                 ? diplomaFile.name
-                                : "Importer votre diplôme *"}
+                                : tr("Importer votre diplôme *")}
                             </p>
                             <p className="truncate text-[11px] text-[#686158]">
                               {diplomaFile
-                                ? `${(diplomaFile.size / 1024 / 1024).toFixed(2)} Mo`
-                                : "PDF, JPG, PNG · max 5 Mo"}
+                                ? tr("{size} Mo", { size: (diplomaFile.size / 1024 / 1024).toFixed(2) })
+                                : tr("PDF, JPG, PNG · max 5 Mo")}
                             </p>
                           </div>
                         </div>
@@ -541,14 +542,14 @@ export default function ConsultationPage() {
                               e.preventDefault();
                               clearDiploma();
                             }}
-                            aria-label="Supprimer le diplôme"
+                            aria-label={tr("Supprimer le diplôme")}
                             className="rounded-full p-1 text-[#686158] hover:bg-[#e6d8c7] hover:text-[#df171d]"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
                         ) : (
                           <span className="shrink-0 rounded-md border border-[#df171d] bg-[#fffdf8] px-2.5 py-1 text-[11px] font-bold text-[#df171d]">
-                            Diplôme
+                            {tr("Diplôme")}
                           </span>
                         )}
                       </label>
@@ -580,7 +581,7 @@ export default function ConsultationPage() {
                       required
                       value={formData.message}
                       onChange={handleChange}
-                      placeholder="Votre message *"
+                      placeholder={tr("Votre message *")}
                       className="w-full resize-none rounded-xl border border-[#e6d8c7] bg-[#fffdf8] py-3 pr-4 pl-10 text-sm text-[#211f1c] placeholder-[#9b9186] transition outline-none hover:border-[#d6c4b0] focus:border-[#df171d] focus:ring-4 focus:ring-[#df171d]/10"
                     />
                   </div>
@@ -594,12 +595,12 @@ export default function ConsultationPage() {
                       {isSubmitting ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>Envoi en cours...</span>
+                          <span>{tr("Envoi en cours...")}</span>
                         </>
                       ) : (
                         <>
                           <Send className="h-4 w-4" />
-                          <span>Envoyer ma demande</span>
+                          <span>{tr("Envoyer ma demande")}</span>
                           <ArrowRight className="h-4 w-4" />
                         </>
                       )}

@@ -1,3 +1,6 @@
+"use client";
+
+import { useLanguage } from "@/app/context/LanguageContext";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -84,6 +87,7 @@ const sections = [
 ];
 
 export default function PolitiqueConfidentialitePage() {
+  const { tr } = useLanguage();
   return (
     <>
       <Header />
@@ -97,19 +101,15 @@ export default function PolitiqueConfidentialitePage() {
           <div className="relative mx-auto max-w-5xl px-5 py-16 text-center lg:px-8 lg:py-20">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#e6d8c7] bg-[#fffdf8] px-4 py-1.5 text-xs font-bold tracking-[0.18em] text-[#df171d] uppercase shadow-2xs">
               <LockKeyhole size={14} />
-              <span>PROTECTION DES DONNÉES — TUNISIE</span>
+              <span>{tr("PROTECTION DES DONNÉES — TUNISIE")}</span>
             </div>
 
             <h1 className="mt-5 font-serif text-4xl font-bold leading-[1.1] md:text-6xl">
-              Politique de{" "}
-              <span className="text-[#df171d]">confidentialité</span>
+              <span className="text-[#df171d]">{tr("Politique de confidentialité")}</span>
             </h1>
 
             <p className="mx-auto mt-5 max-w-2xl text-base leading-8 text-[#686158] md:text-lg">
-              Découvrez comment Tunisian Careers Academy collecte, protège et
-              utilise vos informations personnelles conformément à la Loi
-              organique n° 2004-63 du 27 juillet 2004 relative à la protection
-              des données à caractère personnel en Tunisie.
+              {tr("Découvrez comment Tunisian Careers Academy collecte, protège et utilise vos informations personnelles conformément à la Loi organique n° 2004-63 du 27 juillet 2004 relative à la protection des données à caractère personnel en Tunisie.")}
             </p>
 
             <div className="mx-auto mt-6 flex h-1 w-24 overflow-hidden rounded-full">
@@ -121,11 +121,11 @@ export default function PolitiqueConfidentialitePage() {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-[#686158]">
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6d8c7] bg-[#fffdf8] px-3.5 py-2">
                 <Clock3 size={14} className="text-[#df171d]" />
-                Dernière mise à jour : Décembre 2026
+                {tr("Dernière mise à jour : Décembre 2026")}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6d8c7] bg-[#fffdf8] px-3.5 py-2">
                 <Scale size={14} className="text-[#df171d]" />
-                Loi tunisienne n° 2004-63 (INPDP)
+                {tr("Loi tunisienne n° 2004-63 (INPDP)")}
               </span>
             </div>
           </div>
@@ -139,7 +139,7 @@ export default function PolitiqueConfidentialitePage() {
               className="inline-flex items-center gap-2 text-sm font-semibold text-[#686158] transition hover:text-[#df171d]"
             >
               <ArrowLeft size={16} />
-              Retour au formulaire de préparation de dossier
+              {tr("Retour au formulaire de préparation de dossier")}
             </Link>
           </div>
 
@@ -155,7 +155,7 @@ export default function PolitiqueConfidentialitePage() {
                       <Icon size={22} />
                     </div>
                     <h2 className="font-serif text-2xl font-bold text-[#211f1c]">
-                      {title}
+                      {tr(title)}
                     </h2>
                   </div>
 
@@ -166,7 +166,7 @@ export default function PolitiqueConfidentialitePage() {
 
                 <div className="mt-5 space-y-3 text-sm leading-7 text-[#686158] md:text-base">
                   {paragraphs.map((text) => (
-                    <p key={text}>{text}</p>
+                    <p key={text}>{tr(text)}</p>
                   ))}
 
                   {bullets && (
@@ -174,7 +174,7 @@ export default function PolitiqueConfidentialitePage() {
                       {bullets.map((item) => (
                         <li key={item} className="flex items-start gap-3">
                           <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#df171d]" />
-                          <span>{item}</span>
+                          <span>{tr(item)}</span>
                         </li>
                       ))}
                     </ul>
@@ -186,15 +186,13 @@ export default function PolitiqueConfidentialitePage() {
             {/* CONTACT DPO / RÉCLAMATIONS */}
             <article className="rounded-2xl border border-[#e6d8c7] bg-[#efe4d5] p-6 shadow-sm md:p-8">
               <p className="text-xs font-bold tracking-[0.18em] text-[#df171d] uppercase">
-                CONTACT &amp; EXERCICE DE VOS DROITS
+                {tr("CONTACT & EXERCICE DE VOS DROITS")}
               </p>
               <h2 className="mt-2 font-serif text-2xl font-bold text-[#211f1c]">
-                Une question sur vos données personnelles ?
+                {tr("Une question sur vos données personnelles ?")}
               </h2>
               <p className="mt-3 text-sm leading-7 text-[#686158] md:text-base">
-                Notre équipe reste à votre disposition pour toute demande
-                d’accès, de rectification ou de suppression de vos informations
-                conformément à la Loi organique n° 2004-63.
+                {tr("Notre équipe reste à votre disposition pour toute demande d’accès, de rectification ou de suppression de vos informations conformément à la Loi organique n° 2004-63.")}
               </p>
 
               <div className="mt-6 grid gap-4 sm:grid-cols-3">
@@ -225,13 +223,13 @@ export default function PolitiqueConfidentialitePage() {
                   href="/contact"
                   className="inline-flex items-center gap-2 rounded-xl bg-[#df171d] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#bd1117]"
                 >
-                  Nous contacter <ArrowRight size={16} />
+                  {tr("Nous contacter")} <ArrowRight size={16} />
                 </Link>
                 <Link
                   href="/preparation-dossier"
                   className="inline-flex items-center gap-2 rounded-xl border border-[#df171d] bg-[#fffdf8] px-6 py-3 text-sm font-bold text-[#df171d] transition hover:bg-[#f8e8e5]"
                 >
-                  Préparer mon dossier
+                  {tr("Préparer mon dossier")}
                 </Link>
               </div>
             </article>

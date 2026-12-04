@@ -112,6 +112,7 @@ export default function AdminRegistrationsPage() {
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<"Toutes" | Status>("Toutes");
   const [level, setLevel] = useState("Tous");
@@ -121,8 +122,6 @@ export default function AdminRegistrationsPage() {
   const [actionId, setActionId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg("");
     try {
       const [regRes, coursesRes] = await Promise.all([
         fetch("/api/registrations", { cache: "no-store" }),
@@ -168,7 +167,8 @@ export default function AdminRegistrationsPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    const timer = window.setTimeout(() => void loadData(), 0);
+    return () => window.clearTimeout(timer);
   }, [loadData]);
 
   const counts = useMemo(() => {
@@ -229,8 +229,14 @@ export default function AdminRegistrationsPage() {
     }
   }
 
+  function showConfirmation(id: string, message: string) {
+    setSuccessMsg(message);
+    setDetailId((current) => (current === id ? null : current));
+  }
+
   async function updateStatus(id: string, status: Status) {
     setErrorMsg("");
+    setSuccessMsg("");
     try {
       const res = await fetch(`/api/registrations/${id}`, {
         method: "PATCH",
@@ -244,6 +250,9 @@ export default function AdminRegistrationsPage() {
       setRegistrations((current) =>
         current.map((item) => (item.id === id ? { ...item, status } : item))
       );
+      if (status === "Confirmée") {
+        showConfirmation(id, "L’inscription a bien été confirmée.");
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Erreur lors de la mise à jour."
@@ -255,43 +264,47 @@ export default function AdminRegistrationsPage() {
 
   async function assignCourse(registrationId: string, course: CourseOption) {
     setErrorMsg("");
+    setSuccessMsg("");
     const nextFormat: Format =
       course.format === "En ligne" || course.format === "Hybride"
         ? course.format
         : "Présentiel";
 
-    const res = await fetch(`/api/registrations/${registrationId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        course_id: course.id,
-        course: course.title,
-        level: course.level || undefined,
-        format: nextFormat,
-        status: "Confirmée",
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setErrorMsg(data.error || "Impossible d'affecter le cours.");
-      return false;
-    }
+    try {
+      const res = await fetch(`/api/registrations/${registrationId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          course_id: course.id,
+          course: course.title,
+          level: course.level || undefined,
+          format: nextFormat,
+          status: "Confirmée",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Impossible d’affecter le cours.");
+      }
 
-    setRegistrations((current) =>
-      current.map((item) =>
-        item.id === registrationId
-          ? {
-              ...item,
-              courseId: course.id,
-              course: course.title,
-              level: course.level || item.level,
-              format: nextFormat,
-              status: "Confirmée",
-            }
-          : item
-      )
-    );
-    return true;
+      setRegistrations((current) =>
+        current.map((item) =>
+          item.id === registrationId
+            ? {
+                ...item,
+                courseId: course.id,
+                course: course.title,
+                level: course.level || item.level,
+                format: nextFormat,
+                status: "Confirmée",
+              }
+            : item
+        )
+      );
+      showConfirmation(registrationId, "L’inscription a bien été confirmée et le cours a été affecté.");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Impossible d’affecter le cours.");
+    }
   }
 
   async function confirmSelected() {
@@ -438,7 +451,11 @@ export default function AdminRegistrationsPage() {
 
           <button
             type="button"
-            onClick={loadData}
+            onClick={() => {
+              setLoading(true);
+              setErrorMsg("");
+              void loadData();
+            }}
             className="flex h-12 items-center gap-2 rounded-xl bg-[#df171d] px-5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(223,23,29,.2)] hover:bg-[#bd1117]"
           >
             <Plus size={19} />
@@ -446,6 +463,16 @@ export default function AdminRegistrationsPage() {
           </button>
         </div>
       </header>
+
+      {successMsg && (
+        <div className="mb-4 flex items-center gap-3 rounded-xl border border-[#24723d]/25 bg-[#e4f4e8] px-4 py-3 text-sm font-medium text-[#24723d]">
+          <CheckCircle2 size={19} aria-hidden="true" className="shrink-0" />
+          <p role="status" className="flex-1">{successMsg}</p>
+          <button type="button" aria-label="Fermer le message" onClick={() => setSuccessMsg("")}>
+            <X size={17} />
+          </button>
+        </div>
+      )}
 
       {errorMsg && (
         <div
@@ -750,12 +777,10 @@ export default function AdminRegistrationsPage() {
 
         {selectedRegistration && (
           <DetailsPanel
+            key={selectedRegistration.id}
             registration={selectedRegistration}
             courses={courses}
             onClose={() => setDetailId(null)}
-            onConfirm={() =>
-              updateStatus(selectedRegistration.id, "Confirmée")
-            }
             onAssignCourse={(course) =>
               assignCourse(selectedRegistration.id, course)
             }
@@ -935,34 +960,28 @@ function DetailsPanel({
   registration,
   courses,
   onClose,
-  onConfirm,
   onAssignCourse,
 }: {
   registration: Registration;
   courses: CourseOption[];
   onClose: () => void;
-  onConfirm: () => void;
-  onAssignCourse: (course: CourseOption) => Promise<boolean>;
+  onAssignCourse: (course: CourseOption) => Promise<void>;
 }) {
   const [selectedCourseId, setSelectedCourseId] = useState(
     registration.courseId || ""
   );
   const [assigning, setAssigning] = useState(false);
-  const [assignedSuccess, setAssignedSuccess] = useState(false);
-
-  useEffect(() => {
-    setSelectedCourseId(registration.courseId || "");
-    setAssignedSuccess(false);
-  }, [registration.id, registration.courseId]);
 
   async function handleAssign() {
-    const chosen = courses.find((c) => c.id === selectedCourseId);
-    if (!chosen) return;
+    const chosen = courses.find((course) => course.id === selectedCourseId);
+    if (!chosen || assigning) return;
+
     setAssigning(true);
-    setAssignedSuccess(false);
-    const ok = await onAssignCourse(chosen);
-    setAssigning(false);
-    if (ok) setAssignedSuccess(true);
+    try {
+      await onAssignCourse(chosen);
+    } finally {
+      setAssigning(false);
+    }
   }
 
   return (
@@ -1008,8 +1027,7 @@ function DetailsPanel({
               value={selectedCourseId}
               onChange={(e) => {
                 setSelectedCourseId(e.target.value);
-                setAssignedSuccess(false);
-              }}
+                          }}
               className="h-11 w-full appearance-none rounded-xl border border-[#e4d1bb] bg-[#f8eee1] px-3.5 pr-9 text-xs font-bold outline-none focus:border-[#e9151d]"
             >
               <option value="">-- Sélectionner un cours --</option>
@@ -1045,11 +1063,6 @@ function DetailsPanel({
             )}
           </button>
 
-          {assignedSuccess && (
-            <p className="text-xs font-bold text-[#24723d]">
-              Candidat affecté au cours avec succès.
-            </p>
-          )}
         </div>
       </div>
 
@@ -1071,15 +1084,6 @@ function DetailsPanel({
       </div>
 
       <div className="space-y-3">
-        <button
-          type="button"
-          onClick={onConfirm}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#e9151d] px-5 py-3.5 text-sm font-bold text-white hover:bg-[#bd1117]"
-        >
-          <Check size={19} />
-          Confirmer l’inscription
-        </button>
-
         <a
           href={`mailto:${registration.email}`}
           className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#e9151d] px-5 py-3.5 text-sm font-bold text-[#e9151d] hover:bg-[#f7d8da]"

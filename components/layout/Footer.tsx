@@ -1,3 +1,6 @@
+"use client";
+
+import { useLanguage } from "@/app/context/LanguageContext";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Mail, MapPin, Phone } from "lucide-react";
@@ -35,19 +38,20 @@ function FacebookIcon({ className = "h-[17px] w-[17px]" }: { className?: string 
 }
 
 export default function Footer() {
+  const { tr } = useLanguage();
   return (
     <>
       <section className="bg-[#df171d] px-5 py-7 text-white">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 text-center md:flex-row md:text-left">
           <h2 className="font-serif text-2xl font-bold">
-            Votre avenir en Allemagne commence ici.
+            {tr("Votre avenir en Allemagne commence ici.")}
           </h2>
 
           <Link
             href="/registration"
             className="inline-flex items-center gap-2 rounded-lg border border-white px-6 py-3 font-semibold transition hover:bg-white hover:text-[#df171d]"
           >
-            Réserver ma place
+            {tr("Réserver ma place")}
             <ArrowRight size={17} />
           </Link>
         </div>
@@ -61,7 +65,7 @@ export default function Footer() {
               <div className="relative h-12 w-12 overflow-hidden rounded-xl border border-[#463b33] bg-[#fffdf8]">
                 <Image
                   src="/images/logo-tca.png"
-                  alt="Logo Tunisian Careers Academy"
+                  alt={tr("Logo Tunisian Careers Academy")}
                   fill
                   sizes="48px"
                   className="object-contain p-1"
@@ -76,8 +80,7 @@ export default function Footer() {
             </Link>
 
             <p className="text-sm leading-7 text-gray-400">
-              Votre partenaire de confiance pour étudier, travailler et réussir
-              en Allemagne.
+              {tr("Votre partenaire de confiance pour étudier, travailler et réussir en Allemagne.")}
             </p>
 
             <div className="mt-5 flex gap-3">
@@ -105,65 +108,65 @@ export default function Footer() {
 
           {/* NOS SERVICES */}
           <div className="flex flex-col gap-3 text-sm">
-            <h3 className="mb-2 font-semibold text-white">Nos services</h3>
+            <h3 className="mb-2 font-semibold text-white">{tr("Nos services")}</h3>
             <Link
               href="/courses"
               className="transition-colors hover:text-white"
             >
-              Cours d’allemand
+              {tr("Cours d’allemand")}
             </Link>
             <Link
               href="/registration"
               className="transition-colors hover:text-white"
             >
-              Inscription
+              {tr("Inscription")}
             </Link>
             <Link
               href="/consultation"
               className="transition-colors hover:text-white"
             >
-              Consultation personnalisée
+              {tr("Consultation personnalisée")}
             </Link>
             <Link
               href="/preparation-dossier"
               className="transition-colors hover:text-white"
             >
-              Préparation dossier
+              {tr("Préparation dossier")}
             </Link>
           </div>
 
           {/* INFORMATIONS */}
           <div className="flex flex-col gap-3 text-sm">
-            <h3 className="mb-2 font-semibold text-white">Informations</h3>
+            <h3 className="mb-2 font-semibold text-white">{tr("Informations")}</h3>
             <Link
               href="/test-de-niveau"
               className="transition-colors hover:text-white"
             >
-              Test de niveau
+              {tr("Test de niveau")}
             </Link>
             <Link
               href="/events"
               className="transition-colors hover:text-white"
             >
-              Événements
+              {tr("Événements")}
             </Link>
             <Link
               href="/about"
               className="transition-colors hover:text-white"
             >
-              À propos
+              {tr("À propos")}
             </Link>
             <Link
               href="/contact"
               className="transition-colors hover:text-white"
             >
-              Contact
+              {tr("Contact")}
             </Link>
           </div>
 
           {/* CONTACTEZ-NOUS */}
           <div className="flex flex-col gap-4 text-sm">
-            <h3 className="font-semibold text-white">Contactez-nous</h3>
+            <h3 className="font-semibold text-white">{tr("Contactez-nous")}</h3>
 
             <a
               href="tel:+21621404200"
@@ -184,7 +187,7 @@ export default function Footer() {
             <p className="flex items-start gap-3 leading-6">
               <MapPin size={17} className="mt-1 shrink-0 text-[#df171d]" />
               <span>
-                55, Avenue Kheireddine Pacha, 5ème Étage, Monplaisir, Tunis
+                {tr("55, Avenue Kheireddine Pacha, 5ème Étage, Monplaisir, Tunis")}
               </span>
             </p>
           </div>
@@ -192,10 +195,9 @@ export default function Footer() {
 
         <div className="mx-auto mt-12 flex max-w-7xl flex-col items-center justify-between gap-3 border-t border-gray-800 pt-6 text-xs text-gray-500 sm:flex-row">
           <p>
-            © {new Date().getFullYear()} Tunisian Careers Academy. Tous droits
-            réservés.
+            © {new Date().getFullYear()} {tr("Tunisian Careers Academy. Tous droits réservés.")}
           </p>
-          <p>Monplaisir, Tunis — Tunisie</p>
+          <p>{tr("Monplaisir, Tunis — Tunisie")}</p>
         </div>
       </footer>
     </>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/app/context/LanguageContext";
+
 import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -130,6 +132,7 @@ const benefits = [
 ];
 
 export default function AboutPage() {
+  const { tr } = useLanguage();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isMuted, setIsMuted] = useState(true);
 
@@ -161,18 +164,16 @@ export default function AboutPage() {
           <div className="relative mx-auto grid min-h-[590px] max-w-7xl items-center gap-12 px-5 py-14 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
             <div>
               <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
-                À PROPOS DE TCA
+                {tr("À PROPOS DE TCA")}
               </p>
 
               <h1 className="mt-5 max-w-xl font-serif text-5xl font-bold leading-[1.05] text-[#211f1c] md:text-6xl">
-                Bien plus qu’un{" "}
-                <span className="text-[#df171d]">centre de langue</span>
+                {tr("Bien plus qu’un")}{" "}
+                <span className="text-[#df171d]">{tr("centre de langue")}</span>
               </h1>
 
               <p className="mt-6 max-w-xl text-base leading-8 text-[#686158]">
-                Tunisian Careers Academy vous accompagne dans l’apprentissage
-                de l’allemand et dans la préparation de votre projet académique
-                ou professionnel en Allemagne.
+                {tr("Tunisian Careers Academy vous accompagne dans l’apprentissage de l’allemand et dans la préparation de votre projet académique ou professionnel en Allemagne.")}
               </p>
 
               <div className="mt-8 flex flex-col gap-4 sm:flex-row">
@@ -180,7 +181,7 @@ export default function AboutPage() {
                   href="/courses"
                   className="flex items-center justify-center gap-2 rounded-lg bg-[#df171d] px-6 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
                 >
-                  Découvrir nos cours
+                  {tr("Découvrir nos cours")}
                   <ArrowRight size={18} />
                 </Link>
 
@@ -188,7 +189,7 @@ export default function AboutPage() {
                   href="/contact"
                   className="flex items-center justify-center gap-2 rounded-lg border border-[#df171d] bg-[#fffdf8] px-6 py-4 font-semibold text-[#df171d] transition hover:bg-[#f8e8e5]"
                 >
-                  Nous contacter
+                  {tr("Nous contacter")}
                   <ArrowRight size={18} />
                 </Link>
               </div>
@@ -198,7 +199,7 @@ export default function AboutPage() {
               <div className="absolute inset-0 overflow-hidden rounded-[100px_20px_100px_20px]">
                 <Image
                   src="/images/about-hero.png"
-                  alt="Équipe Tunisian Careers Academy avec des étudiants"
+                  alt={tr("Équipe Tunisian Careers Academy avec des étudiants")}
                   fill
                   priority
                   sizes="(max-width: 1024px) 100vw, 55vw"
@@ -213,11 +214,11 @@ export default function AboutPage() {
 
                 <div>
                   <p className="font-serif font-bold">
-                    Plus de 20 ans d’expérience
+                    {tr("Plus de 20 ans d’expérience")}
                   </p>
 
                   <span className="text-xs text-[#746c63]">
-                    Une expertise pédagogique
+                    {tr("Une expertise pédagogique")}
                   </span>
                 </div>
               </div>
@@ -228,10 +229,10 @@ export default function AboutPage() {
                 </div>
 
                 <div>
-                  <p className="font-serif font-bold">De A1 à C1</p>
+                  <p className="font-serif font-bold">{tr("De A1 à C1")}</p>
 
                   <span className="text-xs text-[#746c63]">
-                    Plusieurs formats de cours
+                    {tr("Plusieurs formats de cours")}
                   </span>
                 </div>
               </div>
@@ -244,11 +245,11 @@ export default function AboutPage() {
         <section className="mx-auto max-w-5xl px-5 pt-24 lg:px-8">
           <div className="mb-10 text-center">
             <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
-              DÉCOUVREZ TCA EN VIDÉO
+              {tr("DÉCOUVREZ TCA EN VIDÉO")}
             </p>
 
             <h2 className="mt-3 font-serif text-4xl font-bold">
-              Plongez au cœur de notre académie
+              {tr("Plongez au cœur de notre académie")}
             </h2>
 
             <div className="mx-auto mt-4 h-0.5 w-20 bg-gradient-to-r from-[#171717] via-[#df171d] to-[#e7aa18]" />
@@ -267,24 +268,24 @@ export default function AboutPage() {
               onVolumeChange={(e) => setIsMuted(e.currentTarget.muted)}
               className="h-full w-full object-cover"
             >
-              Votre navigateur ne supporte pas la lecture vidéo.
+              {tr("Votre navigateur ne supporte pas la lecture vidéo.")}
             </video>
 
             <button
               type="button"
               onClick={toggleMute}
-              aria-label={isMuted ? "Activer le son" : "Couper le son"}
+              aria-label={isMuted ? tr("Activer le son") : tr("Couper le son")}
               className="absolute right-4 top-4 z-10 flex items-center gap-2 rounded-full bg-black/75 px-4 py-2 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-black"
             >
               {isMuted ? (
                 <>
                   <VolumeX size={16} className="text-[#e7aa18]" />
-                  Activer le son
+                  {tr("Activer le son")}
                 </>
               ) : (
                 <>
                   <Volume2 size={16} className="text-[#e7aa18]" />
-                  Son activé
+                  {tr("Son activé")}
                 </>
               )}
             </button>
@@ -299,26 +300,21 @@ export default function AboutPage() {
               <div className="h-0.5 w-10 bg-[#df171d]" />
 
               <h2 className="mt-5 font-serif text-4xl font-bold">
-                Bienvenue chez{" "}
+                {tr("Bienvenue chez")}{" "}
                 <span className="text-[#df171d]">TCA</span>
               </h2>
 
               <div className="mt-6 space-y-5 text-sm leading-7 text-[#686158]">
                 <p>
-                  Tunisian Careers Academy est un centre de formation tunisien
-                  spécialisé dans l’enseignement de la langue allemande.
+                  {tr("Tunisian Careers Academy est un centre de formation tunisien spécialisé dans l’enseignement de la langue allemande.")}
                 </p>
 
                 <p>
-                  Nous proposons des cours flexibles en présentiel, en ligne et
-                  en mode hybride afin de nous adapter au niveau et aux
-                  disponibilités de chaque apprenant.
+                  {tr("Nous proposons des cours flexibles en présentiel, en ligne et en mode hybride afin de nous adapter au niveau et aux disponibilités de chaque apprenant.")}
                 </p>
 
                 <p>
-                  Notre objectif est de vous accompagner dans la réalisation de
-                  votre projet académique ou professionnel en Allemagne, avec
-                  une approche claire, humaine et personnalisée.
+                  {tr("Notre objectif est de vous accompagner dans la réalisation de votre projet académique ou professionnel en Allemagne, avec une approche claire, humaine et personnalisée.")}
                 </p>
               </div>
 
@@ -328,7 +324,7 @@ export default function AboutPage() {
                     key={format}
                     className="rounded-full border border-[#efb5b7] bg-[#f8e8e5] px-4 py-2 text-xs font-semibold text-[#df171d]"
                   >
-                    {format}
+                    {tr(format)}
                   </span>
                 ))}
               </div>
@@ -337,7 +333,7 @@ export default function AboutPage() {
             <div className="relative min-h-[430px]">
               <Image
                 src="/images/about-teacher.png"
-                alt="Cours d’allemand chez Tunisian Careers Academy"
+                alt={tr("Cours d’allemand chez Tunisian Careers Academy")}
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 className="object-cover"
@@ -352,11 +348,11 @@ export default function AboutPage() {
           <div className="mx-auto max-w-7xl px-5 py-24 lg:px-8">
             <div className="mb-12 text-center">
               <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
-                NOTRE MISSION
+                {tr("NOTRE MISSION")}
               </p>
 
               <h2 className="mt-3 font-serif text-4xl font-bold">
-                Notre mission, votre réussite
+                {tr("Notre mission, votre réussite")}
               </h2>
 
               <div className="mx-auto mt-4 h-0.5 w-20 bg-gradient-to-r from-[#171717] via-[#df171d] to-[#e7aa18]" />
@@ -376,13 +372,13 @@ export default function AboutPage() {
                     </div>
 
                     <h3 className="mt-6 font-serif text-2xl font-bold">
-                      {mission.title}
+                      {tr(mission.title)}
                     </h3>
 
                     <div className="mt-3 h-0.5 w-10 bg-[#e7aa18]" />
 
                     <p className="mt-5 text-sm leading-7 text-[#686158]">
-                      {mission.description}
+                      {tr(mission.description)}
                     </p>
                   </article>
                 );
@@ -398,7 +394,7 @@ export default function AboutPage() {
             <div className="relative min-h-[460px] overflow-hidden rounded-3xl">
               <Image
                 src="/images/about-teacher.png"
-                alt="Enseignant expérimenté de langue allemande"
+                alt={tr("Enseignant expérimenté de langue allemande")}
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 className="object-cover"
@@ -407,18 +403,16 @@ export default function AboutPage() {
 
             <div>
               <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
-                NOTRE EXPERTISE
+                {tr("NOTRE EXPERTISE")}
               </p>
 
               <h2 className="mt-4 font-serif text-4xl font-bold leading-tight">
-                Une expertise tournée vers{" "}
-                <span className="text-[#df171d]">l’Allemagne</span>
+                {tr("Une expertise tournée vers")}{" "}
+                <span className="text-[#df171d]">{tr("l’Allemagne")}</span>
               </h2>
 
               <p className="mt-6 leading-8 text-[#686158]">
-                Nos formations sont assurées par deux professeurs de niveau C1,
-                disposant de plus de 20 ans d’expérience ainsi que d’une solide
-                connaissance du marché allemand.
+                {tr("Nos formations sont assurées par deux professeurs de niveau C1, disposant de plus de 20 ans d’expérience ainsi que d’une solide connaissance du marché allemand.")}
               </p>
 
               <div className="mt-8 space-y-4">
@@ -437,7 +431,7 @@ export default function AboutPage() {
                       className="shrink-0 text-[#df171d]"
                     />
 
-                    {item}
+                    {tr(item)}
                   </p>
                 ))}
               </div>
@@ -446,7 +440,7 @@ export default function AboutPage() {
                 href="/registration"
                 className="mt-9 inline-flex items-center gap-2 rounded-lg bg-[#df171d] px-6 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
               >
-                Commencer maintenant
+                {tr("Commencer maintenant")}
                 <ArrowRight size={18} />
               </Link>
             </div>
@@ -459,11 +453,11 @@ export default function AboutPage() {
           <div className="mx-auto max-w-7xl px-5 py-24 lg:px-8">
             <div className="mb-14 text-center">
               <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
-                CE QUI NOUS GUIDE
+                {tr("CE QUI NOUS GUIDE")}
               </p>
 
               <h2 className="mt-3 font-serif text-4xl font-bold">
-                Nos valeurs
+                {tr("Nos valeurs")}
               </h2>
 
               <div className="mx-auto mt-4 h-0.5 w-20 bg-gradient-to-r from-[#171717] via-[#df171d] to-[#e7aa18]" />
@@ -482,11 +476,11 @@ export default function AboutPage() {
                     </div>
 
                     <h3 className="mt-5 font-serif text-xl font-bold">
-                      {value.title}
+                      {tr(value.title)}
                     </h3>
 
                     <p className="mt-3 text-sm leading-6 text-[#686158]">
-                      {value.description}
+                      {tr(value.description)}
                     </p>
                   </article>
                 );
@@ -500,11 +494,11 @@ export default function AboutPage() {
         <section className="mx-auto max-w-7xl px-5 py-24 lg:px-8">
           <div className="mb-14 text-center">
             <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
-              VOTRE PARCOURS
+              {tr("VOTRE PARCOURS")}
             </p>
 
             <h2 className="mt-3 font-serif text-4xl font-bold">
-              Un accompagnement à chaque étape
+              {tr("Un accompagnement à chaque étape")}
             </h2>
 
             <div className="mx-auto mt-4 h-0.5 w-20 bg-gradient-to-r from-[#171717] via-[#df171d] to-[#e7aa18]" />
@@ -523,11 +517,11 @@ export default function AboutPage() {
                   </div>
 
                   <h3 className="mt-5 font-serif text-xl font-bold">
-                    {step.number}. {step.title}
+                    {step.number}. {tr(step.title)}
                   </h3>
 
                   <p className="mt-3 text-sm leading-6 text-[#686158]">
-                    {step.description}
+                    {tr(step.description)}
                   </p>
                 </article>
               );
@@ -541,11 +535,11 @@ export default function AboutPage() {
           <div className="mx-auto max-w-7xl px-5 py-24 lg:px-8">
             <div className="mb-12 text-center">
               <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
-                POURQUOI TCA ?
+                {tr("POURQUOI TCA ?")}
               </p>
 
               <h2 className="mt-3 font-serif text-4xl font-bold">
-                Pourquoi choisir Tunisian Careers Academy ?
+                {tr("Pourquoi choisir Tunisian Careers Academy ?")}
               </h2>
             </div>
 
@@ -561,11 +555,11 @@ export default function AboutPage() {
                     <Icon className="text-[#df171d]" size={27} />
 
                     <h3 className="mt-5 font-serif text-lg font-bold">
-                      {benefit.title}
+                      {tr(benefit.title)}
                     </h3>
 
                     <p className="mt-3 text-sm leading-6 text-[#686158]">
-                      {benefit.description}
+                      {tr(benefit.description)}
                     </p>
                   </article>
                 );
@@ -580,11 +574,11 @@ export default function AboutPage() {
           <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 rounded-3xl bg-[#171717] p-8 text-white md:flex-row md:items-center md:p-12">
             <div>
               <p className="text-sm font-bold tracking-[0.15em] text-[#e7aa18]">
-                COMMENCEZ VOTRE PROJET
+                {tr("COMMENCEZ VOTRE PROJET")}
               </p>
 
               <h2 className="mt-4 max-w-2xl font-serif text-3xl font-bold md:text-4xl">
-                Construisons ensemble votre avenir en Allemagne
+                {tr("Construisons ensemble votre avenir en Allemagne")}
               </h2>
             </div>
 
@@ -592,7 +586,7 @@ export default function AboutPage() {
               href="/registration"
               className="flex shrink-0 items-center gap-2 rounded-lg bg-[#df171d] px-7 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
             >
-              Découvrir nos formations
+              {tr("Découvrir nos formations")}
               <ArrowRight size={18} />
             </Link>
           </div>

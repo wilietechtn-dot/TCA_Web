@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/app/context/LanguageContext";
 import { usePathname } from "next/navigation";
 
 const phoneNumber = "21621404200";
@@ -9,6 +10,7 @@ const message =
 
 export default function WhatsAppButton() {
   const pathname = usePathname();
+  const { tr } = useLanguage();
 
   // Ne pas afficher WhatsApp dans l'administration
   if (pathname.startsWith("/admin")) {
@@ -16,7 +18,7 @@ export default function WhatsAppButton() {
   }
 
   const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(
-    message,
+    tr(message),
   )}`;
 
   return (
@@ -24,13 +26,13 @@ export default function WhatsAppButton() {
       href={whatsappUrl}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Contacter TCA sur WhatsApp"
+      aria-label={tr("Contacter TCA sur WhatsApp")}
       className="group fixed bottom-6 right-6 z-[9999] flex items-center gap-3"
     >
       {/* Texte */}
 
       <span className="hidden rounded-xl border border-[#e6d8c7] bg-[#fffdf8] px-4 py-3 text-sm font-semibold text-[#211f1c] shadow-xl transition-all group-hover:-translate-x-1 sm:block">
-        Contactez-nous sur WhatsApp
+        {tr("Contactez-nous sur WhatsApp")}
       </span>
 
       {/* Bouton */}
