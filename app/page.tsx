@@ -19,7 +19,7 @@ const services = [
   {
     title: "Cours d’allemand",
     description:
-      "Des cours interactifs et progressifs de A1 à B2, en présentiel et en ligne.",
+      "Des cours interactifs et progressifs de A1 à C1, en présentiel et en ligne.",
     icon: BookOpen,
   },
   {
@@ -148,7 +148,7 @@ export default function HomePage() {
                 </div>
 
                 <div>
-                  <p className="font-serif font-bold">De A1 à B2</p>
+                  <p className="font-serif font-bold">De A1 à C1</p>
 
                   <span className="text-xs text-[#746c63]">
                     Cours adaptés à votre niveau
@@ -178,7 +178,7 @@ export default function HomePage() {
         <section className="relative z-10 mx-auto -mt-4 max-w-7xl px-5 lg:px-8">
           <div className="grid overflow-hidden rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] shadow-lg sm:grid-cols-2 lg:grid-cols-4">
             {[
-              ["A1 à B2", "Niveaux disponibles"],
+              ["A1 à C1", "Niveaux disponibles"],
               ["3 formats", "Présentiel, en ligne, hybride"],
               ["20+ ans", "D’expérience pédagogique"],
               ["Tunis", "Centre situé à Monplaisir"],
@@ -273,7 +273,7 @@ export default function HomePage() {
                 Cours d’allemand
 
                 <span className="mt-2 block text-2xl text-[#df171d]">
-                  De A1 à B2
+                  De A1 à C1
                 </span>
               </h2>
 

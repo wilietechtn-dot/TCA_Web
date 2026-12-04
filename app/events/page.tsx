@@ -1,15 +1,15 @@
 "use client";
 
-import { useState, type ElementType, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type ElementType } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
   Bell,
   CalendarDays,
-  CheckCircle2,
   Clock3,
   GraduationCap,
+  Loader2,
   MapPin,
   MessageCircle,
   Target,
@@ -26,6 +26,40 @@ type EventCategory =
   | "Orientation"
   | "Culture";
 
+type ApiEvent = {
+  id: number;
+  day?: number | null;
+  month?: string | null;
+  title?: string | null;
+  date?: string | null;
+  time?: string | null;
+  place?: string | null;
+  speaker?: string | null;
+  category?: string | null;
+  status?: string | null;
+  registered?: number | null;
+  capacity?: number | null;
+  price?: string | null;
+  image_url?: string | null;
+  imageUrl?: string | null;
+};
+
+type PublicEvent = {
+  id: number;
+  category: Exclude<EventCategory, "Tous">;
+  badge: string;
+  title: string;
+  description: string;
+  date: string;
+  time: string;
+  location: string;
+  speaker: string;
+  price: string;
+  registered: number;
+  capacity: number;
+  image: string;
+};
+
 const categories: EventCategory[] = [
   "Tous",
   "Formations",
@@ -34,61 +68,101 @@ const categories: EventCategory[] = [
   "Culture",
 ];
 
-const events = [
-  {
-    category: "Ateliers",
-    badge: "ATELIER",
-    title: "Atelier CV & lettre de motivation",
-    description:
-      "Apprenez à valoriser votre profil et à rédiger une candidature convaincante.",
-    location: "TCA – Tunis",
-    image: "/images/events/event-cv.png",
-  },
-  {
-    category: "Formations",
-    badge: "FORMATION",
-    title: "Réussir son entretien en allemand",
-    description:
-      "Préparez-vous aux entretiens en allemand avec des simulations pratiques.",
-    location: "En ligne",
-    image: "/images/events/event-interview.png",
-  },
-  {
-    category: "Orientation",
-    badge: "ORIENTATION",
-    title: "Découvrir les parcours Ausbildung",
-    description:
-      "Découvrez les formations professionnelles et leurs possibilités en Allemagne.",
-    location: "TCA – Tunis",
-    image: "/images/events/event-ausbildung.png",
-  },
-  {
-    category: "Culture",
-    badge: "CULTURE",
-    title: "Journée culturelle allemande",
-    description:
-      "Ateliers, échanges et découvertes autour de la langue et de la culture.",
-    location: "TCA – Tunis",
-    image: "/images/events/event-culture.png",
-  },
-];
+function mapCategoryToFilter(raw?: string | null): {
+  filter: Exclude<EventCategory, "Tous">;
+  badge: string;
+  fallbackImage: string;
+} {
+  switch (raw) {
+    case "Formation":
+      return {
+        filter: "Formations",
+        badge: "FORMATION",
+        fallbackImage: "/images/events/event-interview.png",
+      };
+    case "Orientation":
+      return {
+        filter: "Orientation",
+        badge: "ORIENTATION",
+        fallbackImage: "/images/events/event-ausbildung.png",
+      };
+    case "Culture":
+      return {
+        filter: "Culture",
+        badge: "CULTURE",
+        fallbackImage: "/images/events/event-culture.png",
+      };
+    case "Atelier":
+    default:
+      return {
+        filter: "Ateliers",
+        badge: "ATELIER",
+        fallbackImage: "/images/events/event-cv.png",
+      };
+  }
+}
+
+function mapApiToPublicEvent(row: ApiEvent): PublicEvent {
+  const mappedCat = mapCategoryToFilter(row.category);
+  const image = row.image_url || row.imageUrl || mappedCat.fallbackImage;
+  const speaker = row.speaker ? `Animé par ${row.speaker}` : "";
+  const price = row.price || "Participation gratuite";
+
+  return {
+    id: row.id,
+    category: mappedCat.filter,
+    badge: mappedCat.badge,
+    title: row.title ?? "Événement TCA",
+    description: speaker ? `${speaker} • ${price}` : price,
+    date: row.date || "Prochainement",
+    time: row.time || "Informations à venir",
+    location: row.place || "TCA – Tunis",
+    speaker: row.speaker || "Équipe TCA",
+    price,
+    registered: typeof row.registered === "number" ? row.registered : 0,
+    capacity:
+      typeof row.capacity === "number" && row.capacity > 0 ? row.capacity : 30,
+    image,
+  };
+}
 
 export default function EventsPage() {
+  const [events, setEvents] = useState<PublicEvent[]>([]);
+  const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] =
     useState<EventCategory>("Tous");
 
-  const [newsletterSent, setNewsletterSent] = useState(false);
+  useEffect(() => {
+    let active = true;
+    async function fetchPublishedEvents() {
+      setLoading(true);
+      try {
+        const res = await fetch("/api/events?status=Publié", {
+          cache: "no-store",
+        });
+        const data = await res.json();
+        if (active && res.ok && Array.isArray(data.events)) {
+          setEvents(data.events.map((row: ApiEvent) => mapApiToPublicEvent(row)));
+        }
+      } catch {
+        // Garde un état vide propre en cas d'erreur réseau
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    fetchPublishedEvents();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const visibleEvents =
-    activeCategory === "Tous"
+  const featuredEvent = events[0] ?? null;
+
+  const visibleEvents = useMemo(() => {
+    return activeCategory === "Tous"
       ? events
       : events.filter((event) => event.category === activeCategory);
-
-  function submitNewsletter(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setNewsletterSent(true);
-    event.currentTarget.reset();
-  }
+  }, [events, activeCategory]);
 
   return (
     <>
@@ -96,7 +170,6 @@ export default function EventsPage() {
 
       <main className="overflow-hidden bg-[#f6f1e9] text-[#211f1c]">
         {/* HERO */}
-
         <section className="relative bg-[#fbf7f0]">
           <div className="pointer-events-none absolute -left-48 top-20 h-[340px] w-[800px] rounded-[50%] border border-red-200" />
           <div className="pointer-events-none absolute -left-40 top-28 h-[370px] w-[880px] rounded-[50%] border border-yellow-300" />
@@ -122,14 +195,6 @@ export default function EventsPage() {
                   Voir les événements
                   <ArrowRight size={18} />
                 </a>
-
-                <Link
-                  href="/contact"
-                  className="flex items-center justify-center gap-2 rounded-lg border border-[#df171d] bg-[#fffdf8] px-6 py-4 font-semibold text-[#df171d] transition hover:bg-[#f8e8e5]"
-                >
-                  Proposer un événement
-                  <ArrowRight size={18} />
-                </Link>
               </div>
             </div>
 
@@ -163,99 +228,119 @@ export default function EventsPage() {
         </section>
 
         {/* ÉVÉNEMENT PRINCIPAL */}
-
         <section
           id="events"
           className="mx-auto max-w-7xl px-5 py-20 lg:px-8"
         >
           <SectionTitle title="Événement à la une" />
 
-          <article className="mt-10 grid overflow-hidden rounded-3xl border border-[#e6d8c7] bg-[#fffdf8] p-4 shadow-[0_24px_70px_rgba(71,53,35,0.12)] lg:grid-cols-[0.95fr_1.05fr]">
-            <div className="relative min-h-[420px] overflow-hidden rounded-2xl">
-              <Image
-                src="/images/events/events-first-aid.png"
-                alt="Initiation aux premiers secours"
-                fill
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-cover"
-              />
+          {loading ? (
+            <div className="mt-10 flex items-center justify-center gap-2 rounded-3xl border border-[#e6d8c7] bg-[#fffdf8] py-20 text-sm font-semibold text-[#686158]">
+              <Loader2 size={20} className="animate-spin text-[#df171d]" />
+              Chargement des événements...
             </div>
-
-            <div className="flex flex-col justify-center p-7 md:p-10">
-              <p className="text-xs font-bold tracking-[0.14em] text-[#df171d]">
-                FORMATION
-              </p>
-
-              <h2 className="mt-4 font-serif text-3xl font-bold">
-                Initiation aux premiers secours
-              </h2>
-
-              <p className="mt-5 max-w-xl text-sm leading-7 text-[#686158]">
-                Une formation pratique pour découvrir les bons réflexes face
-                aux situations d’urgence et apprendre à réagir de manière calme
-                et responsable.
-              </p>
-
-              <div className="mt-7 grid gap-5 sm:grid-cols-2">
-                <EventInformation
-                  icon={CalendarDays}
-                  title="Date"
-                  value="Prochainement"
-                />
-
-                <EventInformation
-                  icon={MapPin}
-                  title="Lieu"
-                  value="TCA – Monplaisir, Tunis"
-                />
-
-                <EventInformation
-                  icon={Clock3}
-                  title="Horaire"
-                  value="Informations à venir"
-                />
-
-                <EventInformation
-                  icon={Users}
-                  title="Participation"
-                  value="Sur inscription"
-                />
+          ) : featuredEvent ? (
+            <article className="mt-10 grid overflow-hidden rounded-3xl border border-[#e6d8c7] bg-[#fffdf8] p-4 shadow-[0_24px_70px_rgba(71,53,35,0.12)] lg:grid-cols-[0.95fr_1.05fr]">
+              <div className="relative min-h-[420px] overflow-hidden rounded-2xl">
+                {featuredEvent.image.startsWith("data:") ? (
+                  <img
+                    src={featuredEvent.image}
+                    alt={featuredEvent.title}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <Image
+                    src={featuredEvent.image}
+                    alt={featuredEvent.title}
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                    className="object-cover"
+                  />
+                )}
               </div>
 
-              <div className="mt-7 flex flex-wrap gap-3">
-                {["Prévention", "Alerte", "Gestes essentiels"].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-[#efb5b7] bg-[#f8e8e5] px-4 py-2 text-xs font-medium text-[#df171d]"
+              <div className="flex flex-col justify-center p-7 md:p-10">
+                <p className="text-xs font-bold tracking-[0.14em] text-[#df171d]">
+                  {featuredEvent.badge}
+                </p>
+
+                <h2 className="mt-4 font-serif text-3xl font-bold">
+                  {featuredEvent.title}
+                </h2>
+
+                <p className="mt-5 max-w-xl text-sm leading-7 text-[#686158]">
+                  Session animée par {featuredEvent.speaker}. Rejoignez-nous pour
+                  une expérience pratique et enrichissante au sein de notre centre.
+                </p>
+
+                <div className="mt-7 grid gap-5 sm:grid-cols-2">
+                  <EventInformation
+                    icon={CalendarDays}
+                    title="Date"
+                    value={featuredEvent.date}
+                  />
+
+                  <EventInformation
+                    icon={MapPin}
+                    title="Lieu"
+                    value={featuredEvent.location}
+                  />
+
+                  <EventInformation
+                    icon={Clock3}
+                    title="Horaire"
+                    value={featuredEvent.time}
+                  />
+
+                  <EventInformation
+                    icon={Users}
+                    title="Participation"
+                    value={`${featuredEvent.price} (${featuredEvent.registered}/${featuredEvent.capacity})`}
+                  />
+                </div>
+
+                <div className="mt-7 flex flex-wrap gap-3">
+                  {[
+                    featuredEvent.category,
+                    featuredEvent.speaker,
+                    "Sur inscription",
+                  ].map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-full border border-[#efb5b7] bg-[#f8e8e5] px-4 py-2 text-xs font-medium text-[#df171d]"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                  <Link
+                    href={`/events/register?eventId=${featuredEvent.id}`}
+                    className="flex items-center justify-center gap-2 rounded-lg bg-[#df171d] px-6 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
                   >
-                    {tag}
-                  </span>
-                ))}
-              </div>
+                    Je souhaite participer
+                    <ArrowRight size={18} />
+                  </Link>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Link
-                  href="/registration"
-                  className="flex items-center justify-center gap-2 rounded-lg bg-[#df171d] px-6 py-4 font-semibold text-white transition hover:bg-[#bd1117]"
-                >
-                  Je souhaite participer
-                  <ArrowRight size={18} />
-                </Link>
-
-                <Link
-                  href="/contact"
-                  className="flex items-center justify-center gap-2 rounded-lg border border-[#df171d] bg-[#fffdf8] px-6 py-4 font-semibold text-[#df171d] transition hover:bg-[#f8e8e5]"
-                >
-                  En savoir plus
-                  <ArrowRight size={18} />
-                </Link>
+                  <Link
+                    href="/contact"
+                    className="flex items-center justify-center gap-2 rounded-lg border border-[#df171d] bg-[#fffdf8] px-6 py-4 font-semibold text-[#df171d] transition hover:bg-[#f8e8e5]"
+                  >
+                    En savoir plus
+                    <ArrowRight size={18} />
+                  </Link>
+                </div>
               </div>
+            </article>
+          ) : (
+            <div className="mt-10 rounded-3xl border border-[#e6d8c7] bg-[#fffdf8] p-12 text-center text-sm text-[#686158]">
+              Aucun événement publié pour le moment. Revenez bientôt !
             </div>
-          </article>
+          )}
         </section>
 
         {/* PROCHAINS ÉVÉNEMENTS */}
-
         <section className="mx-auto max-w-7xl px-5 pb-20 lg:px-8">
           <div className="flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
             <SectionTitle title="Prochains événements" />
@@ -278,63 +363,81 @@ export default function EventsPage() {
             </div>
           </div>
 
-          <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {visibleEvents.map((event) => (
-              <article
-                key={event.title}
-                className="group overflow-hidden rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] shadow-sm transition hover:-translate-y-2 hover:shadow-[0_20px_45px_rgba(71,53,35,0.14)]"
-              >
-                <div className="relative h-48 overflow-hidden">
-                  <Image
-                    src={event.image}
-                    alt={event.title}
-                    fill
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                    className="object-cover transition duration-500 group-hover:scale-105"
-                  />
-                </div>
-
-                <div className="p-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="rounded bg-[#df171d] px-2 py-1 text-[10px] font-bold text-white">
-                      {event.badge}
-                    </span>
-
-                    <span className="text-[11px] text-[#746c63]">
-                      Prochainement
-                    </span>
+          {loading ? (
+            <div className="mt-9 flex items-center justify-center gap-2 py-16 text-sm font-semibold text-[#686158]">
+              <Loader2 size={20} className="animate-spin text-[#df171d]" />
+              Chargement de la liste...
+            </div>
+          ) : visibleEvents.length === 0 ? (
+            <div className="mt-9 rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] py-14 text-center text-sm text-[#686158]">
+              Aucun événement disponible dans cette catégorie.
+            </div>
+          ) : (
+            <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {visibleEvents.map((event) => (
+                <Link
+                  key={event.id}
+                  href={`/events/register?eventId=${event.id}`}
+                  className="group block overflow-hidden rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] shadow-sm transition hover:-translate-y-2 hover:shadow-[0_20px_45px_rgba(71,53,35,0.14)]"
+                >
+                  <div className="relative h-48 overflow-hidden">
+                    {event.image.startsWith("data:") ? (
+                      <img
+                        src={event.image}
+                        alt={event.title}
+                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <Image
+                        src={event.image}
+                        alt={event.title}
+                        fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                        className="object-cover transition duration-500 group-hover:scale-105"
+                      />
+                    )}
                   </div>
 
-                  <h3 className="mt-4 min-h-14 font-serif text-xl font-bold">
-                    {event.title}
-                  </h3>
+                  <div className="p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="rounded bg-[#df171d] px-2 py-1 text-[10px] font-bold text-white">
+                        {event.badge}
+                      </span>
 
-                  <p className="mt-3 min-h-20 text-xs leading-6 text-[#746c63]">
-                    {event.description}
-                  </p>
+                      <span className="text-[11px] font-medium text-[#746c63]">
+                        {event.date}
+                      </span>
+                    </div>
 
-                  <div className="mt-5 flex items-center justify-between">
-                    <p className="flex items-center gap-2 text-xs text-[#746c63]">
-                      <MapPin size={15} />
-                      {event.location}
+                    <h3 className="mt-4 min-h-14 font-serif text-xl font-bold">
+                      {event.title}
+                    </h3>
+
+                    <p className="mt-3 min-h-14 text-xs leading-6 text-[#746c63]">
+                      {event.time} • {event.description}
                     </p>
 
-                    <button
-                      type="button"
-                      aria-label={`Voir ${event.title}`}
-                      className="flex h-10 w-10 items-center justify-center rounded-full border border-[#df171d] text-[#df171d] transition group-hover:bg-[#df171d] group-hover:text-white"
-                    >
-                      <ArrowRight size={17} />
-                    </button>
+                    <div className="mt-5 flex items-center justify-between">
+                      <p className="flex items-center gap-2 text-xs text-[#746c63]">
+                        <MapPin size={15} />
+                        {event.location}
+                      </p>
+
+                      <span
+                        aria-label={`S'inscrire à ${event.title}`}
+                        className="flex h-10 w-10 items-center justify-center rounded-full border border-[#df171d] text-[#df171d] transition group-hover:bg-[#df171d] group-hover:text-white"
+                      >
+                        <ArrowRight size={17} />
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
-          </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* POURQUOI PARTICIPER */}
-
         <section className="border-y border-[#e6d8c7] bg-[#efe4d5]">
           <div className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
             <div className="text-center">
@@ -373,61 +476,9 @@ export default function EventsPage() {
           </div>
         </section>
 
-        {/* NEWSLETTER */}
-
+        {/* PROPOSITION D'ATELIER */}
         <section className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
-          <div className="grid overflow-hidden rounded-3xl border border-[#e6d8c7] bg-[#fffdf8] shadow-[0_18px_45px_rgba(71,53,35,0.1)] lg:grid-cols-[0.85fr_1.15fr]">
-            <div className="p-8 md:p-11">
-              <h2 className="font-serif text-3xl font-bold">
-                Ne manquez aucun événement
-              </h2>
-
-              <div className="mt-3 h-0.5 w-10 bg-[#e7aa18]" />
-
-              <p className="mt-5 text-sm leading-7 text-[#686158]">
-                Recevez nos prochaines dates et nos actualités.
-              </p>
-
-              {newsletterSent && (
-                <p className="mt-4 flex items-center gap-2 text-sm font-medium text-green-600">
-                  <CheckCircle2 size={18} />
-                  Votre demande a bien été enregistrée.
-                </p>
-              )}
-
-              <form
-                onSubmit={submitNewsletter}
-                className="mt-7 flex flex-col gap-3 sm:flex-row"
-              >
-                <input
-                  type="email"
-                  required
-                  placeholder="Votre e-mail"
-                  className="min-w-0 flex-1 rounded-lg border border-[#e6d8c7] bg-[#fffdf8] px-4 py-3.5 outline-none transition placeholder:text-[#9b9186] focus:border-[#df171d] focus:bg-white focus:ring-2 focus:ring-[#df171d]/10"
-                />
-
-                <button
-                  type="submit"
-                  className="flex items-center justify-center gap-2 rounded-lg bg-[#df171d] px-6 py-3.5 font-semibold text-white transition hover:bg-[#bd1117]"
-                >
-                  M’informer
-                  <ArrowRight size={17} />
-                </button>
-              </form>
-            </div>
-
-            <div className="relative min-h-64 overflow-hidden">
-              <Image
-                src="/images/events/events-berlin.png"
-                alt="Panorama de Berlin"
-                fill
-                sizes="(max-width: 1024px) 100vw, 58vw"
-                className="object-cover"
-              />
-            </div>
-          </div>
-
-          <div className="mt-5 flex flex-col items-start justify-between gap-6 rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-7 shadow-sm md:flex-row md:items-center">
+          <div className="flex flex-col items-start justify-between gap-6 rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] p-7 shadow-sm md:flex-row md:items-center">
             <div className="flex items-start gap-5">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#df171d] text-white">
                 <Bell size={24} />
@@ -456,7 +507,6 @@ export default function EventsPage() {
         </section>
 
         {/* CTA */}
-
         <section className="bg-[#df171d] px-5 py-7 text-white">
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-center gap-6 md:flex-row">
             <h2 className="font-serif text-2xl font-bold">

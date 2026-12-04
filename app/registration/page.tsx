@@ -42,6 +42,8 @@ const levels = [
   "B1.2",
   "B2.1",
   "B2.2",
+  "C1.1",
+  "C1.2",
 ];
 
 const formats = [
@@ -186,13 +188,15 @@ export default function RegistrationPage() {
     setErrorMsg(null);
     setSubmitting(true);
     try {
+      const normalizedEmail = email.trim().toLowerCase();
+
       const res = await fetch("/api/registrations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fullName: fullName.trim(),
           birthDate,
-          email: email.trim(),
+          email: normalizedEmail,
           phone: phone.trim(),
           address: address.trim(),
           level: selectedLevel,
@@ -203,9 +207,16 @@ export default function RegistrationPage() {
 
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 409) {
+          setCurrentStep(1);
+        }
         setErrorMsg(
-          data.error || "Erreur lors de l'envoi de votre inscription."
+          data.error ||
+            (res.status === 409
+              ? "Cette adresse e-mail est déjà utilisée pour une inscription."
+              : "Erreur lors de l'envoi de votre inscription.")
         );
+        scrollToRegistration();
         return;
       }
 
@@ -457,7 +468,10 @@ export default function RegistrationPage() {
                           name="email"
                           required
                           value={email}
-                          onChange={(e) => setEmail(e.target.value)}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            if (errorMsg) setErrorMsg(null);
+                          }}
                           placeholder="exemple@email.com"
                           className="registration-input"
                         />
@@ -524,7 +538,7 @@ export default function RegistrationPage() {
                       Niveau souhaité
                     </p>
 
-                    <div className="mt-3 grid grid-cols-4 gap-3 sm:grid-cols-8">
+                    <div className="mt-3 grid grid-cols-4 gap-3 sm:grid-cols-5">
                       {levels.map((level) => (
                         <button
                           key={level}

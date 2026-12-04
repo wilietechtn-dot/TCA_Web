@@ -34,6 +34,8 @@ const projects = [
   { label: "Chancenkarte", icon: IdCard },
 ];
 
+const MAX_PROJECTS = 3;
+
 const faqs = [
   [
     "Quels formats de fichiers sont acceptés ?",
@@ -167,8 +169,10 @@ export default function PreparationDossierPage() {
   const [address, setAddress] = useState("");
   const [nationality, setNationality] = useState("");
 
-  // Étape 2 : Votre projet
-  const [project, setProject] = useState("Ausbildung");
+  // Étape 2 : Votre projet (1 à 3 choix)
+  const [selectedProjects, setSelectedProjects] = useState<string[]>([
+    "Ausbildung",
+  ]);
   const [domain, setDomain] = useState("");
   const [germanLevel, setGermanLevel] = useState("");
   const [departureDate, setDepartureDate] = useState("");
@@ -179,6 +183,22 @@ export default function PreparationDossierPage() {
 
   // Étape 4 : Validation
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
+
+  function toggleProject(label: string) {
+    setErrorMsg(null);
+    setSelectedProjects((prev) => {
+      if (prev.includes(label)) {
+        return prev.filter((item) => item !== label);
+      }
+      if (prev.length >= MAX_PROJECTS) {
+        setErrorMsg(
+          `Vous pouvez sélectionner jusqu’à ${MAX_PROJECTS} choix maximum.`
+        );
+        return prev;
+      }
+      return [...prev, label];
+    });
+  }
 
   function scrollToForm() {
     const el = document.getElementById("formulaire");
@@ -248,6 +268,18 @@ export default function PreparationDossierPage() {
     }
 
     if (step === 2) {
+      if (selectedProjects.length === 0) {
+        setErrorMsg("Veuillez sélectionner au moins 1 projet (3 maximum).");
+        return;
+      }
+
+      if (selectedProjects.length > MAX_PROJECTS) {
+        setErrorMsg(
+          `Vous pouvez sélectionner jusqu’à ${MAX_PROJECTS} choix maximum.`
+        );
+        return;
+      }
+
       if (!domain || !germanLevel) {
         setErrorMsg(
           "Veuillez sélectionner votre domaine souhaité et votre niveau d’allemand."
@@ -279,6 +311,11 @@ export default function PreparationDossierPage() {
 
     const normalizedEmail = email.trim().toLowerCase();
 
+    if (selectedProjects.length === 0 || selectedProjects.length > MAX_PROJECTS) {
+      setErrorMsg("Veuillez sélectionner entre 1 et 3 projets.");
+      return;
+    }
+
     if (passportFiles.length === 0) {
       setErrorMsg("Veuillez importer votre passeport obligatoire.");
       return;
@@ -301,6 +338,8 @@ export default function PreparationDossierPage() {
         return;
       }
 
+      const projectSummary = selectedProjects.join(", ");
+
       const formData = new FormData();
       formData.append("fullName", fullName.trim());
       formData.append("birthDate", birthDate);
@@ -308,7 +347,8 @@ export default function PreparationDossierPage() {
       formData.append("phone", phone.trim());
       formData.append("address", address.trim());
       formData.append("nationality", nationality.trim());
-      formData.append("project", project);
+      formData.append("project", projectSummary);
+      formData.append("projects", JSON.stringify(selectedProjects));
       formData.append("domain", domain);
       formData.append("germanLevel", germanLevel);
       if (departureDate) formData.append("departureDate", departureDate);
@@ -347,6 +387,8 @@ export default function PreparationDossierPage() {
       setSubmitting(false);
     }
   }
+
+  const projectSummary = selectedProjects.join(", ");
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#f6f1e9] text-[#211f1c]">
@@ -492,8 +534,8 @@ export default function PreparationDossierPage() {
             </h2>
             <p className="mx-auto mt-4 max-w-xl leading-7 text-green-700">
               Merci <span className="font-semibold">{fullName}</span>. Votre
-              demande pour le projet{" "}
-              <span className="font-semibold">{project}</span> a bien été
+              demande pour{" "}
+              <span className="font-semibold">{projectSummary}</span> a bien été
               enregistrée. Un conseiller TCA vous contactera sous 24 à 48 heures.
             </p>
             <Link
@@ -577,30 +619,40 @@ export default function PreparationDossierPage() {
               {step === 2 && (
                 <section className="space-y-6">
                   <div>
-                    <h3 className="mb-4 font-serif text-xl font-bold">
-                      Votre projet en Allemagne
-                    </h3>
+                    <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="font-serif text-xl font-bold">
+                        Votre projet en Allemagne
+                      </h3>
+                      <span className="text-xs font-semibold text-[#686158]">
+                        {selectedProjects.length} / {MAX_PROJECTS} choix
+                        sélectionnés (1 à 3 choix possibles)
+                      </span>
+                    </div>
                     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                      {projects.map(({ label, icon: Icon }) => (
-                        <button
-                          key={label}
-                          type="button"
-                          onClick={() => setProject(label)}
-                          className={`relative flex min-h-24 items-center gap-3 rounded-xl border p-4 text-left font-semibold transition ${
-                            project === label
-                              ? "border-[#df171d] bg-[#df171d]/5 text-[#df171d]"
-                              : "border-[#e6d8c7] bg-[#fffdf8] hover:border-[#d6c4b0]"
-                          }`}
-                        >
-                          <Icon size={26} /> {label}
-                          {project === label && (
-                            <CheckCircle2
-                              className="absolute right-2 top-2 fill-[#df171d] text-white"
-                              size={19}
-                            />
-                          )}
-                        </button>
-                      ))}
+                      {projects.map(({ label, icon: Icon }) => {
+                        const isSelected = selectedProjects.includes(label);
+                        return (
+                          <button
+                            key={label}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => toggleProject(label)}
+                            className={`relative flex min-h-24 items-center gap-3 rounded-xl border p-4 text-left font-semibold transition ${
+                              isSelected
+                                ? "border-[#df171d] bg-[#df171d]/5 text-[#df171d]"
+                                : "border-[#e6d8c7] bg-[#fffdf8] hover:border-[#d6c4b0]"
+                            }`}
+                          >
+                            <Icon size={26} /> {label}
+                            {isSelected && (
+                              <CheckCircle2
+                                className="absolute right-2 top-2 fill-[#df171d] text-white"
+                                size={19}
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -717,7 +769,14 @@ export default function PreparationDossierPage() {
                           Projet &amp; Passeport
                         </h4>
                         <dl className="mt-3 space-y-2 text-sm">
-                          <SummaryRow label="Projet" value={project} />
+                          <SummaryRow
+                            label={
+                              selectedProjects.length > 1
+                                ? "Projets"
+                                : "Projet"
+                            }
+                            value={projectSummary}
+                          />
                           <SummaryRow label="Domaine" value={domain} />
                           <SummaryRow
                             label="Niveau d’allemand"
@@ -822,7 +881,10 @@ export default function PreparationDossierPage() {
                       ? `${fullName} (${nationality})`
                       : "À compléter",
                   ],
-                  ["Projet", project || "À sélectionner"],
+                  [
+                    selectedProjects.length > 1 ? "Projets" : "Projet",
+                    projectSummary || "À sélectionner (1 à 3 choix)",
+                  ],
                   [
                     "Passeport (obligatoire)",
                     passportFiles.length > 0

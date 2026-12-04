@@ -25,6 +25,8 @@ const courses = [
   { level: "B1.2", price: 445, hours: 55, image: "/images/courses/b12-heidelberg.png" },
   { level: "B2.1", price: 490, hours: 60, image: "/images/courses/b21-dresden.png" },
   { level: "B2.2", price: 490, hours: 60, image: "/images/courses/b22-neuschwanstein.png" },
+  { level: "C1.1", price: 540, hours: 65, image: "/images/courses/c11-berlin.png" },
+  { level: "C1.2", price: 540, hours: 65, image: "/images/courses/c12-munich.png" },
 ];
 
 const formats = [
@@ -41,7 +43,7 @@ const steps = [
 ];
 
 const faqs = [
-  { question: "Quels sont les niveaux proposés ?", answer: "Nous proposons les sous-niveaux A1.1, A1.2, A2.1, A2.2, B1.1, B1.2, B2.1 et B2.2." },
+  { question: "Quels sont les niveaux proposés ?", answer: "Nous proposons les sous-niveaux A1.1, A1.2, A2.1, A2.2, B1.1, B1.2, B2.1, B2.2, C1.1 et C1.2." },
   { question: "Quels formats de cours sont disponibles ?", answer: "Vous pouvez étudier en présentiel, en ligne ou en mode hybride." },
   { question: "Comment se déroule l’inscription ?", answer: "Choisissez votre niveau, remplissez le formulaire et notre équipe vous contactera pour confirmer votre place." },
   { question: "Puis-je changer de format en cours de formation ?", answer: "Oui, selon les places disponibles et après validation avec l’équipe pédagogique." },
@@ -74,7 +76,7 @@ export default function CoursesPage() {
               <div className="absolute inset-0 overflow-hidden rounded-[105px_18px_105px_18px]">
                 <Image src="/images/courses/hero-berlin.png" alt="Vue de Berlin" fill priority sizes="(max-width: 1024px) 100vw, 56vw" className="object-cover" />
               </div>
-              <FloatingCard className="top-20" icon={BookOpen} title="De A1 à B2" text="Cours alignés sur le CECR et vos objectifs." />
+              <FloatingCard className="top-20" icon={BookOpen} title="De A1 à C1" text="Cours alignés sur le CECR et vos objectifs." />
               <FloatingCard className="bottom-20" icon={Check} title="Formats flexibles" text="Présentiel, en ligne et hybride." />
             </div>
           </div>
@@ -99,7 +101,7 @@ export default function CoursesPage() {
               <article key={course.level} className="group overflow-hidden rounded-2xl border border-[#e6d8c7] bg-[#fffdf8] shadow-sm transition duration-300 hover:-translate-y-2 hover:shadow-[0_20px_45px_rgba(71,53,35,0.14)]">
                 <div className="relative h-52 overflow-hidden">
                   <Image src={course.image} alt={`Ville allemande pour le niveau ${course.level}`} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-cover transition duration-500 group-hover:scale-105" />
-                  <span className={`absolute bottom-0 left-0 px-4 py-2 text-lg font-bold text-white ${index < 4 ? "bg-[#e7aa18]" : index < 6 ? "bg-[#df171d]" : "bg-[#171717]"}`}>
+                  <span className={`absolute bottom-0 left-0 px-4 py-2 text-lg font-bold text-white ${index < 4 ? "bg-[#e7aa18]" : index < 8 ? "bg-[#df171d]" : "bg-[#171717]"}`}>
                     {course.level}
                   </span>
                 </div>

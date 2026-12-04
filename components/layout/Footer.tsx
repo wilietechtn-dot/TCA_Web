@@ -142,6 +142,12 @@ export default function Footer() {
               Test de niveau
             </Link>
             <Link
+              href="/events"
+              className="transition-colors hover:text-white"
+            >
+              Événements
+            </Link>
+            <Link
               href="/about"
               className="transition-colors hover:text-white"
             >

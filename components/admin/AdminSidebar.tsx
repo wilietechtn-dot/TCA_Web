@@ -40,7 +40,11 @@ const navigation = [
     href: "/admin/courses",
     icon: BookOpen,
   },
-
+  {
+    label: "Événements",
+    href: "/admin/events",
+    icon: CalendarDays,
+  },
   {
     label: "Préparation dossiers",
     href: "/admin/dossiers",

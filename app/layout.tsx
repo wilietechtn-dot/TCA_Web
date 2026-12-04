@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+import { LanguageProvider } from "./context/LanguageContext";
 import WhatsAppButton from "@/components/WhatsAppButton";
 
 export const metadata: Metadata = {
@@ -25,9 +26,11 @@ export default function RootLayout({
   return (
     <html lang="fr">
       <body>
-        {children}
+        <LanguageProvider>
+          {children}
 
-        <WhatsAppButton />
+          <WhatsAppButton />
+        </LanguageProvider>
       </body>
     </html>
   );

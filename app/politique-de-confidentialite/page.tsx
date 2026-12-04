@@ -9,6 +9,7 @@ import {
   Mail,
   MapPin,
   Phone,
+  Scale,
   ShieldCheck,
   UserCheck,
 } from "lucide-react";
@@ -23,12 +24,21 @@ const sections = [
     title: "Présentation et engagement de confidentialité",
     paragraphs: [
       "Tunisian Careers Academy (TCA) attache une importance particulière à la protection et à la confidentialité des données personnelles et documents transmis par ses candidats, étudiants et visiteurs.",
-      "Les informations recueillies via nos formulaires (inscription aux cours, consultation personnalisée, test de niveau, préparation de dossier et contact) sont traitées avec rigueur et uniquement dans le cadre de nos services d’orientation, de formation linguistique et d’accompagnement vers l’Allemagne.",
+      "Les informations recueillies via nos formulaires (inscription aux cours, consultation personnalisée, test de niveau, préparation de dossier et contact) sont traitées avec rigueur, loyauté et uniquement dans le cadre de nos services d’orientation, de formation linguistique et d’accompagnement vers l’Allemagne.",
+    ],
+  },
+  {
+    icon: Scale,
+    number: "02",
+    title: "Cadre légal applicable en Tunisie (Loi n° 2004-63)",
+    paragraphs: [
+      "Le traitement des données à caractère personnel effectué par Tunisian Careers Academy est régi par la législation tunisienne en vigueur, notamment la Loi organique n° 2004-63 du 27 juillet 2004 portant sur la protection des données à caractère personnel, sous le contrôle de l’Instance Nationale de Protection des Données Personnelles (INPDP).",
+      "Conformément aux dispositions de cette loi, toute collecte et tout traitement de données reposent sur le consentement préalable, libre et éclairé de la personne concernée, ainsi que sur le respect strict des principes de finalité, de proportionnalité et de sécurité.",
     ],
   },
   {
     icon: Database,
-    number: "02",
+    number: "03",
     title: "Données et documents collectés",
     paragraphs: [
       "Selon le formulaire rempli, nous pouvons collecter les informations suivantes :",
@@ -41,7 +51,7 @@ const sections = [
   },
   {
     icon: FileCheck2,
-    number: "03",
+    number: "04",
     title: "Finalités d’utilisation",
     paragraphs: [
       "Vos données et documents sont utilisés exclusivement pour :",
@@ -55,20 +65,20 @@ const sections = [
   },
   {
     icon: LockKeyhole,
-    number: "04",
+    number: "05",
     title: "Sécurité, conservation et accès",
     paragraphs: [
-      "L’accès à vos informations et documents sensibles (notamment votre passeport, CV et diplômes) est strictement limité à l’équipe pédagogique et aux conseillers habilités de Tunisian Careers Academy.",
-      "Nous ne vendons, ne louons et ne cédons jamais vos données personnelles à des tiers non autorisés. Vos données sont conservées uniquement pendant la durée nécessaire au traitement de votre demande et au suivi de votre parcours.",
+      "Conformément aux exigences de la Loi organique n° 2004-63, TCA met en œuvre les mesures techniques et organisationnelles nécessaires pour protéger vos données contre tout accès non autorisé, perte, altération ou divulgation.",
+      "L’accès à vos informations et documents sensibles (notamment votre passeport, CV et diplômes) est strictement limité à l’équipe pédagogique et aux conseillers habilités de Tunisian Careers Academy. Nous ne vendons, ne louons et ne cédons jamais vos données personnelles à des tiers non autorisés, et tout transfert éventuel vers un organisme partenaire (en Tunisie ou en Allemagne) n’intervient qu’avec votre accord exprès dans le cadre de votre dossier.",
     ],
   },
   {
     icon: UserCheck,
-    number: "05",
-    title: "Vos droits",
+    number: "06",
+    title: "Vos droits conformément à la loi tunisienne",
     paragraphs: [
-      "Vous disposez d’un droit d’accès, de rectification, de mise à jour et de suppression de vos données personnelles dans la limite des obligations légales et administratives de TCA.",
-      "Pour exercer ces droits ou poser toute question relative au traitement de vos informations, vous pouvez contacter directement notre équipe.",
+      "En application des articles 27 et suivants de la Loi organique n° 2004-63 du 27 juillet 2004, vous disposez d’un droit d’information, d’accès, de rectification, de mise à jour, d’opposition et de suppression de vos données à caractère personnel.",
+      "Pour exercer ces droits ou poser toute question relative au traitement de vos informations, vous pouvez contacter directement notre équipe aux coordonnées ci-dessous.",
     ],
   },
 ];
@@ -87,7 +97,7 @@ export default function PolitiqueConfidentialitePage() {
           <div className="relative mx-auto max-w-5xl px-5 py-16 text-center lg:px-8 lg:py-20">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#e6d8c7] bg-[#fffdf8] px-4 py-1.5 text-xs font-bold tracking-[0.18em] text-[#df171d] uppercase shadow-2xs">
               <LockKeyhole size={14} />
-              <span>PROTECTION DES DONNÉES</span>
+              <span>PROTECTION DES DONNÉES — TUNISIE</span>
             </div>
 
             <h1 className="mt-5 font-serif text-4xl font-bold leading-[1.1] md:text-6xl">
@@ -97,8 +107,9 @@ export default function PolitiqueConfidentialitePage() {
 
             <p className="mx-auto mt-5 max-w-2xl text-base leading-8 text-[#686158] md:text-lg">
               Découvrez comment Tunisian Careers Academy collecte, protège et
-              utilise vos informations personnelles et documents lors de vos
-              démarches.
+              utilise vos informations personnelles conformément à la Loi
+              organique n° 2004-63 du 27 juillet 2004 relative à la protection
+              des données à caractère personnel en Tunisie.
             </p>
 
             <div className="mx-auto mt-6 flex h-1 w-24 overflow-hidden rounded-full">
@@ -113,8 +124,8 @@ export default function PolitiqueConfidentialitePage() {
                 Dernière mise à jour : Décembre 2026
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6d8c7] bg-[#fffdf8] px-3.5 py-2">
-                <ShieldCheck size={14} className="text-[#df171d]" />
-                Tunisian Careers Academy (TCA)
+                <Scale size={14} className="text-[#df171d]" />
+                Loi tunisienne n° 2004-63 (INPDP)
               </span>
             </div>
           </div>
@@ -181,8 +192,9 @@ export default function PolitiqueConfidentialitePage() {
                 Une question sur vos données personnelles ?
               </h2>
               <p className="mt-3 text-sm leading-7 text-[#686158] md:text-base">
-                Notre équipe reste à votre disposition pour toute demande de
-                modification ou de suppression de vos informations.
+                Notre équipe reste à votre disposition pour toute demande
+                d’accès, de rectification ou de suppression de vos informations
+                conformément à la Loi organique n° 2004-63.
               </p>
 
               <div className="mt-6 grid gap-4 sm:grid-cols-3">

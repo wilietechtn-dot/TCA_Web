@@ -7,12 +7,14 @@ import { usePathname } from "next/navigation";
 import {
   ArrowRight,
   ChevronDown,
+  Globe,
   LockKeyhole,
   Mail,
   Menu,
   Phone,
   X,
 } from "lucide-react";
+import { useLanguage, type Locale } from "@/app/context/LanguageContext";
 
 interface NavSubItem {
   label: string;
@@ -25,54 +27,70 @@ interface NavItem {
   children?: NavSubItem[];
 }
 
-const serviceItems: NavSubItem[] = [
-  {
-    label: "Inscription",
-    href: "/registration",
-  },
-  {
-    label: "Consultation",
-    href: "/consultation",
-  },
-  {
-    label: "Préparation dossier",
-    href: "/preparation-dossier",
-  },
-];
-
-const navigation: NavItem[] = [
-  {
-    label: "Accueil",
-    href: "/",
-  },
-  {
-    label: "Test de niveau",
-    href: "/test-de-niveau",
-  },
-  {
-    label: "Cours",
-    href: "/courses",
-  },
-  {
-    label: "Services",
-    children: serviceItems,
-  },
-  {
-    label: "À propos",
-    href: "/about",
-  },
-  {
-    label: "Contact",
-    href: "/contact",
-  },
+const languageOptions: { code: Locale; short: string; label: string }[] = [
+  { code: "fr", short: "FR", label: "Français" },
+  { code: "en", short: "EN", label: "English" },
+  { code: "de", short: "DE", label: "Deutsch" },
 ];
 
 export default function Header() {
   const pathname = usePathname();
+  const { locale, setLocale, t } = useLanguage();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [desktopServicesOpen, setDesktopServicesOpen] = useState(false);
   const [mobileServicesOpen, setMobileServicesOpen] = useState(true);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+
+  const serviceItems: NavSubItem[] = [
+    {
+      label: t("Inscription", "Registration", "Anmeldung"),
+      href: "/registration",
+    },
+    {
+      label: t("Consultation", "Consultation", "Beratung"),
+      href: "/consultation",
+    },
+    {
+      label: t(
+        "Préparation dossier",
+        "Application file",
+        "Unterlagenvorbereitung"
+      ),
+      href: "/preparation-dossier",
+    },
+  ];
+
+  const navigation: NavItem[] = [
+    {
+      label: t("Accueil", "Home", "Startseite"),
+      href: "/",
+    },
+    {
+      label: t("Test de niveau", "Placement test", "Einstufungstest"),
+      href: "/test-de-niveau",
+    },
+    {
+      label: t("Cours", "Courses", "Kurse"),
+      href: "/courses",
+    },
+    {
+      label: t("Services", "Services", "Leistungen"),
+      children: serviceItems,
+    },
+    {
+      label: t("Événements", "Events", "Veranstaltungen"),
+      href: "/events",
+    },
+    {
+      label: t("À propos", "About", "Über uns"),
+      href: "/about",
+    },
+    {
+      label: t("Contact", "Contact", "Kontakt"),
+      href: "/contact",
+    },
+  ];
 
   function isPathActive(href?: string) {
     if (!href) return false;
@@ -89,6 +107,12 @@ export default function Header() {
   function closeMenus() {
     setMenuOpen(false);
     setDesktopServicesOpen(false);
+    setLangMenuOpen(false);
+  }
+
+  function handleSelectLocale(nextLocale: Locale) {
+    setLocale(nextLocale);
+    setLangMenuOpen(false);
   }
 
   return (
@@ -115,16 +139,68 @@ export default function Header() {
             </a>
           </div>
 
-          {/* CONNEXION ADMIN */}
-          <Link
-            href="/admin/login"
-            onClick={closeMenus}
-            className="ml-auto flex items-center gap-2 rounded-lg border border-[#5a4d43] bg-[#302823] px-3 py-1.5 text-xs font-semibold text-[#fffdf8] transition hover:border-[#df171d] hover:bg-[#df171d]"
-          >
-            <LockKeyhole size={14} />
-            <span className="hidden sm:inline">Connexion administrateur</span>
-            <span className="sm:hidden">Admin</span>
-          </Link>
+          {/* SÉLECTEUR DE LANGUE + CONNEXION ADMIN */}
+          <div className="ml-auto flex items-center gap-2.5">
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={langMenuOpen}
+                aria-label={t("Langue", "Language", "Sprache")}
+                onClick={() => setLangMenuOpen((prev) => !prev)}
+                className="flex items-center gap-1.5 rounded-lg border border-[#5a4d43] bg-[#302823] px-2.5 py-1.5 text-xs font-semibold text-[#fffdf8] transition hover:border-[#df171d]"
+              >
+                <Globe size={14} className="text-[#ef3b40]" />
+                <span className="uppercase">{locale}</span>
+                <ChevronDown
+                  size={13}
+                  className={`transition-transform duration-200 ${
+                    langMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {langMenuOpen && (
+                <div className="absolute right-0 top-[calc(100%+6px)] z-50 w-36 rounded-xl border border-[#e6d8c7] bg-[#fffdf8] p-1 text-[#211f1c] shadow-xl">
+                  {languageOptions.map((option) => {
+                    const selected = locale === option.code;
+                    return (
+                      <button
+                        key={option.code}
+                        type="button"
+                        onClick={() => handleSelectLocale(option.code)}
+                        className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition ${
+                          selected
+                            ? "bg-[#f8e8e5] font-bold text-[#df171d]"
+                            : "text-[#211f1c] hover:bg-[#efe4d5] hover:text-[#df171d]"
+                        }`}
+                      >
+                        <span>{option.label}</span>
+                        <span className="text-[10px] font-bold uppercase opacity-75">
+                          {option.short}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <Link
+              href="/admin/login"
+              onClick={closeMenus}
+              className="flex items-center gap-2 rounded-lg border border-[#5a4d43] bg-[#302823] px-3 py-1.5 text-xs font-semibold text-[#fffdf8] transition hover:border-[#df171d] hover:bg-[#df171d]"
+            >
+              <LockKeyhole size={14} />
+              <span className="hidden sm:inline">
+                {t(
+                  "Connexion administrateur",
+                  "Admin login",
+                  "Admin-Anmeldung"
+                )}
+              </span>
+              <span className="sm:hidden">Admin</span>
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -138,7 +214,11 @@ export default function Header() {
           href="/"
           onClick={closeMenus}
           className="group flex shrink-0 items-center gap-3"
-          aria-label="Tunisian Careers Academy - Accueil"
+          aria-label={t(
+            "Tunisian Careers Academy - Accueil",
+            "Tunisian Careers Academy - Home",
+            "Tunisian Careers Academy - Startseite"
+          )}
         >
           <div className="relative h-14 w-14 overflow-hidden rounded-xl border border-[#e6d8c7] bg-[#fffdf8] shadow-sm">
             <Image
@@ -164,7 +244,11 @@ export default function Header() {
         {/* NAVIGATION DESKTOP */}
         <nav
           className="hidden items-stretch self-stretch lg:flex"
-          aria-label="Navigation principale"
+          aria-label={t(
+            "Navigation principale",
+            "Main navigation",
+            "Hauptnavigation"
+          )}
         >
           {navigation.map((item) => {
             if (item.children) {
@@ -259,14 +343,17 @@ export default function Header() {
 
         {/* ACTIONS DESKTOP */}
         <div className="hidden shrink-0 items-center gap-3 lg:flex">
-          {/* BOUTON D’INSCRIPTION */}
           <Link
             href="/registration"
             onClick={closeMenus}
             className="flex h-12 items-center gap-2 whitespace-nowrap rounded-xl bg-[#df171d] px-4 text-sm font-bold text-white shadow-[0_10px_25px_rgba(223,23,29,0.24)] transition hover:-translate-y-0.5 hover:bg-[#bd1117] xl:px-6"
           >
-            <span className="hidden xl:inline">Commencer maintenant</span>
-            <span className="xl:hidden">S’inscrire</span>
+            <span className="hidden xl:inline">
+              {t("Commencer maintenant", "Get started now", "Jetzt starten")}
+            </span>
+            <span className="xl:hidden">
+              {t("S’inscrire", "Register", "Anmelden")}
+            </span>
             <ArrowRight size={18} />
           </Link>
         </div>
@@ -279,7 +366,11 @@ export default function Header() {
           }}
           className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#5a4d43] bg-[#302823] text-white transition hover:border-[#df171d] lg:hidden"
           aria-expanded={menuOpen}
-          aria-label={menuOpen ? "Fermer le menu" : "Ouvrir le menu"}
+          aria-label={
+            menuOpen
+              ? t("Fermer le menu", "Close menu", "Menü schließen")
+              : t("Ouvrir le menu", "Open menu", "Menü öffnen")
+          }
         >
           {menuOpen ? <X size={23} /> : <Menu size={23} />}
         </button>
@@ -290,8 +381,32 @@ export default function Header() {
         <div className="border-t border-[#463b33] bg-[#251f1b] px-5 pb-6 pt-3 lg:hidden">
           <nav
             className="mx-auto max-w-7xl space-y-1"
-            aria-label="Navigation mobile"
+            aria-label={t(
+              "Navigation mobile",
+              "Mobile navigation",
+              "Mobile Navigation"
+            )}
           >
+            <div className="mb-3 grid grid-cols-3 gap-2 rounded-xl border border-[#463b33] bg-[#1d1815] p-1.5">
+              {languageOptions.map((option) => {
+                const selected = locale === option.code;
+                return (
+                  <button
+                    key={option.code}
+                    type="button"
+                    onClick={() => handleSelectLocale(option.code)}
+                    className={`rounded-lg py-2 text-xs font-bold transition ${
+                      selected
+                        ? "bg-[#df171d] text-white"
+                        : "text-[#d8cdc3] hover:bg-[#302823] hover:text-white"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+
             {navigation.map((item) => {
               if (item.children) {
                 const active = isServicesActive();
@@ -365,7 +480,6 @@ export default function Header() {
               );
             })}
 
-            {/* CONNEXION ADMINISTRATEUR MOBILE */}
             <div className="mt-4 border-t border-[#463b33] pt-4">
               <Link
                 href="/admin/login"
@@ -373,17 +487,20 @@ export default function Header() {
                 className="flex items-center justify-center gap-2 rounded-xl border border-[#5a4d43] bg-[#302823] px-5 py-3.5 text-sm font-semibold text-white transition hover:border-[#df171d]"
               >
                 <LockKeyhole size={17} />
-                Connexion administrateur
+                {t(
+                  "Connexion administrateur",
+                  "Admin login",
+                  "Admin-Anmeldung"
+                )}
               </Link>
             </div>
 
-            {/* INSCRIPTION MOBILE */}
             <Link
               href="/registration"
               onClick={closeMenus}
               className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-[#df171d] px-5 py-4 font-bold text-white transition hover:bg-[#bd1117]"
             >
-              Commencer maintenant
+              {t("Commencer maintenant", "Get started now", "Jetzt starten")}
               <ArrowRight size={18} />
             </Link>
           </nav>

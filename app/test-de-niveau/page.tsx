@@ -16,7 +16,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-type LevelCode = "A1" | "A2" | "B1" | "B2";
+type LevelCode = "A1" | "A2" | "B1" | "B2" | "C1";
 
 interface QuizQuestion {
   id: number;
@@ -55,6 +55,12 @@ const LEVELS_INFO: {
     label: "Avancé",
     badgeColor: "bg-[#df171d] text-white",
     description: "Sujets complexes, échanges professionnels fluides et argumentation.",
+  },
+  {
+    code: "C1",
+    label: "Autonome",
+    badgeColor: "bg-[#171717] text-white",
+    description: "Expression fluide, nuancée et structurée dans un cadre académique ou professionnel.",
   },
 ];
 
@@ -103,6 +109,13 @@ const SAMPLE_QUESTIONS: QuizQuestion[] = [
     level: "B2",
     prompt: "Complétez au subjonctif II : « Wenn ich mehr Zeit ___, würde ich öfter reisen. »",
     options: ["habe", "hatte", "hätte", "haben"],
+    correctIndex: 2,
+  },
+  {
+    id: 6,
+    level: "C1",
+    prompt: "Complétez la tournure soutenue : « ___ der schwierigen Umstände wurde das Projekt erfolgreich abgeschlossen. »",
+    options: ["Trotz", "Wegen", "Ungeachtet", "Obwohl"],
     correctIndex: 2,
   },
 ];
@@ -155,10 +168,11 @@ export default function LevelTestPage() {
 
   const getEstimatedLevel = (score: number): (typeof LEVELS_INFO)[number] => {
     const ratio = totalQuestions > 0 ? score / totalQuestions : 0;
-    if (ratio < 0.3) return LEVELS_INFO[0];
-    if (ratio < 0.55) return LEVELS_INFO[1];
-    if (ratio < 0.8) return LEVELS_INFO[2];
-    return LEVELS_INFO[3];
+    if (ratio < 0.25) return LEVELS_INFO[0];
+    if (ratio < 0.45) return LEVELS_INFO[1];
+    if (ratio < 0.65) return LEVELS_INFO[2];
+    if (ratio < 0.85) return LEVELS_INFO[3];
+    return LEVELS_INFO[4];
   };
 
   const activeStepperIndex = step === "intro" ? 1 : step === "quiz" ? 2 : 3;
@@ -222,7 +236,7 @@ export default function LevelTestPage() {
               {/* Sous-titre */}
               <p className="mt-5 max-w-[430px] text-lg leading-8 text-[#686158]">
                 Passez notre test de niveau en ligne et obtenez une évaluation
-                précise de votre niveau en allemand (A1 à B2).
+                précise de votre niveau en allemand (A1 à C1).
               </p>
 
               {/* Trait rouge */}

@@ -1,3 +1,6 @@
+"use client";
+
+import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -13,6 +16,8 @@ import {
   ShieldCheck,
   Star,
   Users,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 
 import Header from "@/components/layout/Header";
@@ -125,6 +130,22 @@ const benefits = [
 ];
 
 export default function AboutPage() {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [isMuted, setIsMuted] = useState(true);
+
+  const toggleMute = () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const nextMuted = !video.muted;
+    video.muted = nextMuted;
+    setIsMuted(nextMuted);
+
+    if (!nextMuted && video.paused) {
+      video.play().catch(() => {});
+    }
+  };
+
   return (
     <>
       <Header />
@@ -207,7 +228,7 @@ export default function AboutPage() {
                 </div>
 
                 <div>
-                  <p className="font-serif font-bold">De A1 à B2</p>
+                  <p className="font-serif font-bold">De A1 à C1</p>
 
                   <span className="text-xs text-[#746c63]">
                     Plusieurs formats de cours
@@ -215,6 +236,58 @@ export default function AboutPage() {
                 </div>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* VIDÉO DE PRÉSENTATION */}
+
+        <section className="mx-auto max-w-5xl px-5 pt-24 lg:px-8">
+          <div className="mb-10 text-center">
+            <p className="text-xs font-bold tracking-[0.2em] text-[#df171d]">
+              DÉCOUVREZ TCA EN VIDÉO
+            </p>
+
+            <h2 className="mt-3 font-serif text-4xl font-bold">
+              Plongez au cœur de notre académie
+            </h2>
+
+            <div className="mx-auto mt-4 h-0.5 w-20 bg-gradient-to-r from-[#171717] via-[#df171d] to-[#e7aa18]" />
+          </div>
+
+          <div className="group relative aspect-video w-full overflow-hidden rounded-3xl border border-[#e6d8c7] bg-black shadow-[0_18px_45px_rgba(71,53,35,0.14)]">
+            <video
+              ref={videoRef}
+              src="/videos/about-tca.mp4"
+              autoPlay
+              muted
+              loop
+              controls
+              playsInline
+              preload="auto"
+              onVolumeChange={(e) => setIsMuted(e.currentTarget.muted)}
+              className="h-full w-full object-cover"
+            >
+              Votre navigateur ne supporte pas la lecture vidéo.
+            </video>
+
+            <button
+              type="button"
+              onClick={toggleMute}
+              aria-label={isMuted ? "Activer le son" : "Couper le son"}
+              className="absolute right-4 top-4 z-10 flex items-center gap-2 rounded-full bg-black/75 px-4 py-2 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-black"
+            >
+              {isMuted ? (
+                <>
+                  <VolumeX size={16} className="text-[#e7aa18]" />
+                  Activer le son
+                </>
+              ) : (
+                <>
+                  <Volume2 size={16} className="text-[#e7aa18]" />
+                  Son activé
+                </>
+              )}
+            </button>
           </div>
         </section>
 
