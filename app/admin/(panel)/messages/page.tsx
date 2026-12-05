@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import {
   CalendarDays,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -100,6 +101,7 @@ export default function AdminMessagesPage() {
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
   const [mutatingId, setMutatingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<"Tous" | "Non lus" | "Lus">("Tous");
@@ -133,7 +135,8 @@ export default function AdminMessagesPage() {
   }, []);
 
   useEffect(() => {
-    fetchMessages();
+    const timer = window.setTimeout(() => void fetchMessages(), 0);
+    return () => window.clearTimeout(timer);
   }, [fetchMessages]);
 
   const unreadCount = messages.filter((message) => message.unread).length;
@@ -190,131 +193,92 @@ export default function AdminMessagesPage() {
     }
   }
 
-  async function updateReadState(id: string, unread: boolean) {
-    setMutatingId(id);
-    setErrorMsg("");
-    try {
-      const response = await fetch(`/api/messages/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ unread }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || "Échec de la mise à jour.");
-      }
+  async function applyMessageAction(
+    ids: string[],
+    action: "read" | "unread" | "delete",
+    clearSelection = false
+  ) {
+    if (!ids.length || mutatingId) return;
+    const removing = action === "delete";
+    const multiple = ids.length > 1;
+    if (removing && !window.confirm(
+      multiple ? `Supprimer définitivement ces ${ids.length} messages ?` : "Supprimer définitivement ce message ?"
+    )) return;
 
-      setMessages((current) =>
-        current.map((message) =>
-          message.id === id ? { ...message, unread } : message
-        )
+    setMutatingId(ids[0]);
+    setErrorMsg("");
+    setSuccessMsg("");
+
+    const results = await Promise.allSettled(ids.map(async (id) => {
+      const response = await fetch(`/api/messages/${encodeURIComponent(id)}`, removing
+        ? { method: "DELETE" }
+        : {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ unread: action === "unread" }),
+          }
       );
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Erreur lors de la mise à jour."
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.error || "Impossible de modifier le message.");
+      }
+      return id;
+    }));
+
+    const succeeded = new Set(results.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value] : []
+    ));
+    if (succeeded.size > 0) {
+      setMessages((current) => removing
+        ? current.filter((message) => !succeeded.has(message.id))
+        : current.map((message) =>
+            succeeded.has(message.id) ? { ...message, unread: action === "unread" } : message
+          )
       );
-    } finally {
-      setMutatingId(null);
-      setActionId(null);
+      if (removing || clearSelection) {
+        setSelectedIds((current) => current.filter((id) => !succeeded.has(id)));
+      }
+      if (removing) setDetailId((current) => current && succeeded.has(current) ? null : current);
     }
+
+    setMutatingId(null);
+    setActionId(null);
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure) {
+      const message = failure.reason instanceof Error ? failure.reason.message : "L’action a échoué.";
+      setErrorMsg(multiple ? `${succeeded.size} sur ${ids.length} messages traités. ${message}` : message);
+      return;
+    }
+
+    if (removing) {
+      setSuccessMsg(multiple ? `${ids.length} messages ont été supprimés.` : "Le message a été supprimé.");
+    } else if (action === "unread") {
+      setSuccessMsg("Le message a été marqué comme non lu.");
+    } else {
+      setSuccessMsg(multiple ? `${ids.length} messages ont été marqués comme lus.` : "Le message a été marqué comme lu.");
+    }
+  }
+
+  function updateReadState(id: string, unread: boolean) {
+    return applyMessageAction([id], unread ? "unread" : "read");
   }
 
   async function openMessage(item: MessageItem) {
     setDetailId(item.id);
     setActionId(null);
-    if (item.unread) {
-      await updateReadState(item.id, false);
-    }
+    if (item.unread) await updateReadState(item.id, false);
   }
 
-  async function markSelectedAsRead() {
-    if (selectedIds.length === 0) return;
-    setErrorMsg("");
-    try {
-      await Promise.all(
-        selectedIds.map(async (id) => {
-          const response = await fetch(`/api/messages/${id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ unread: false }),
-          });
-          if (!response.ok) {
-            const data = await response.json();
-            throw new Error(data.error || "Erreur lors de la mise à jour.");
-          }
-        })
-      );
-
-      setMessages((current) =>
-        current.map((message) =>
-          selectedIds.includes(message.id)
-            ? { ...message, unread: false }
-            : message
-        )
-      );
-      setSelectedIds([]);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : "Erreur lors du marquage groupé."
-      );
-    }
+  function markSelectedAsRead() {
+    return applyMessageAction(selectedIds, "read", true);
   }
 
-  async function deleteOne(id: string) {
-    setMutatingId(id);
-    setErrorMsg("");
-    try {
-      const response = await fetch(`/api/messages/${id}`, {
-        method: "DELETE",
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || "Échec de la suppression.");
-      }
-
-      setMessages((current) => current.filter((message) => message.id !== id));
-      setSelectedIds((current) => current.filter((item) => item !== id));
-      if (detailId === id) setDetailId(null);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Erreur lors de la suppression."
-      );
-    } finally {
-      setMutatingId(null);
-      setActionId(null);
-    }
+  function deleteOne(id: string) {
+    return applyMessageAction([id], "delete");
   }
 
-  async function deleteSelected() {
-    if (selectedIds.length === 0) return;
-    setErrorMsg("");
-    try {
-      await Promise.all(
-        selectedIds.map(async (id) => {
-          const response = await fetch(`/api/messages/${id}`, {
-            method: "DELETE",
-          });
-          if (!response.ok) {
-            const data = await response.json();
-            throw new Error(data.error || "Erreur lors de la suppression.");
-          }
-        })
-      );
-
-      setMessages((current) =>
-        current.filter((message) => !selectedIds.includes(message.id))
-      );
-      if (detailId !== null && selectedIds.includes(detailId)) setDetailId(null);
-      setSelectedIds([]);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : "Erreur lors de la suppression groupée."
-      );
-    }
+  function deleteSelected() {
+    return applyMessageAction(selectedIds, "delete", true);
   }
 
   return (
@@ -348,6 +312,16 @@ export default function AdminMessagesPage() {
           </label>
         </div>
       </header>
+
+      {successMsg && (
+        <div className="fixed bottom-5 right-5 z-[80] flex w-[calc(100%-2.5rem)] max-w-sm items-center gap-3 rounded-xl border border-[#24723d]/25 bg-[#e4f4e8] px-4 py-3 text-sm font-medium text-[#24723d] shadow-lg">
+          <CheckCircle2 size={19} aria-hidden="true" className="shrink-0" />
+          <p role="status" className="flex-1">{successMsg}</p>
+          <button type="button" aria-label="Fermer le message" onClick={() => setSuccessMsg("")}>
+            <X size={17} />
+          </button>
+        </div>
+      )}
 
       {errorMsg && (
         <div
@@ -585,6 +559,7 @@ export default function AdminMessagesPage() {
                   <button
                     type="button"
                     onClick={markSelectedAsRead}
+                    disabled={mutatingId !== null}
                     className="flex items-center gap-2 rounded-lg bg-[#df171d] px-4 py-2 text-xs font-bold text-white"
                   >
                     <Check size={15} />
@@ -593,6 +568,7 @@ export default function AdminMessagesPage() {
                   <button
                     type="button"
                     onClick={deleteSelected}
+                    disabled={mutatingId !== null}
                     className="flex items-center gap-2 rounded-lg border border-[#df171d] px-4 py-2 text-xs font-bold text-[#df171d]"
                   >
                     <Trash2 size={15} />

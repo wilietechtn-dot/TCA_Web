@@ -1,20 +1,41 @@
 // app/api/registrations/route.ts
 import { NextResponse } from "next/server";
+import { isAdminAuthenticated } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "Accès réservé à l’administration." }, { status: 401 });
+  }
+
   try {
     const supabase = createAdminClient();
-    const { data, error } = await supabase
-      .from("registrations")
-      .select("*")
-      .order("created_at", { ascending: false });
+    const all = new URL(request.url).searchParams.get("all") === "true";
+    const pageSize = 200;
+    const registrations: Record<string, unknown>[] = [];
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+    for (let offset = 0; ; offset += pageSize) {
+      let query = supabase
+        .from("registrations")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false });
+      if (all) query = query.range(offset, offset + pageSize - 1);
+
+      const { data, error } = await query;
+      if (error) {
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      }
+
+      const page = data ?? [];
+      registrations.push(...page);
+      if (!all || page.length < pageSize) break;
     }
 
-    return NextResponse.json({ registrations: data ?? [] });
+    return NextResponse.json(
+      { registrations },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (err) {
     return NextResponse.json(
       { error: (err as Error).message },

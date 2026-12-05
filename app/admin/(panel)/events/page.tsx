@@ -424,66 +424,79 @@ export default function AdminEventsPage() {
     }
   }
 
-  async function patchEvent(id: string, updates: Partial<EventItem>) {
-    setErrorMsg(null);
-    setEvents((current) =>
-      current.map((event) => (event.id === id ? { ...event, ...updates } : event))
-    );
+  async function changePublication(id: string, status: Status) {
+    const res = await fetch(`/api/events/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(data?.error ?? "Erreur lors de la mise à jour.");
 
-    try {
-      const res = await fetch(`/api/events/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildApiPayload(updates)),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.error ?? "Erreur lors de la mise à jour.");
-        return;
-      }
-      if (data.event) {
-        const mapped = mapApiEvent(data.event);
-        setEvents((current) =>
-          current.map((event) => (event.id === id ? mapped : event))
-        );
-      }
-    } catch {
-      setErrorMsg("Erreur réseau lors de la mise à jour.");
-    }
+    const updated = data?.event ? mapApiEvent(data.event) : null;
+    setEvents((current) =>
+      current.map((event) => event.id === id ? updated ?? { ...event, status } : event)
+    );
   }
 
-  async function removeEvent(id: string) {
-    setErrorMsg(null);
+  async function deleteEvent(id: string) {
+    const res = await fetch(`/api/events/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new Error(data?.error ?? "Erreur lors de la suppression.");
+    }
+
     setEvents((current) => current.filter((event) => event.id !== id));
     setSelectedIds((current) => current.filter((item) => item !== id));
-    if (selectedId === id) {
-      setSelectedId(null);
-    }
+    setSelectedId((current) => current === id ? null : current);
+  }
+
+  async function performEventAction(
+    ids: string[],
+    action: (id: string) => Promise<void>,
+    successMessage: string
+  ) {
+    if (ids.length === 0) return;
     setActionId(null);
+    setErrorMsg(null);
+    setSuccessMsg(null);
 
-    try {
-      const res = await fetch(`/api/events/${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setErrorMsg(data.error ?? "Erreur lors de la suppression.");
-      }
-    } catch {
-      setErrorMsg("Erreur réseau lors de la suppression.");
+    const results = await Promise.allSettled(ids.map(action));
+    const succeeded = ids.filter((_, index) => results[index].status === "fulfilled");
+    setSelectedIds((current) => current.filter((id) => !succeeded.includes(id)));
+
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure) {
+      const message = failure.reason instanceof Error
+        ? failure.reason.message
+        : "L’action n’a pas pu être effectuée.";
+      setErrorMsg(ids.length > 1 ? `${succeeded.length} sur ${ids.length} opérations réussies. ${message}` : message);
+      return;
     }
+
+    setSuccessMsg(successMessage);
   }
 
-  async function publishSelected() {
-    const ids = [...selectedIds];
-    setSelectedIds([]);
-    await Promise.all(ids.map((id) => patchEvent(id, { status: "Publié" })));
+  function removeEvent(id: string) {
+    return performEventAction([id], deleteEvent, "L’événement a bien été supprimé.");
   }
 
-  async function deleteSelected() {
-    const ids = [...selectedIds];
-    setSelectedIds([]);
-    await Promise.all(ids.map((id) => removeEvent(id)));
+  function publishSelected() {
+    return performEventAction(
+      selectedIds,
+      (id) => changePublication(id, "Publié"),
+      selectedIds.length === 1 ? "L’événement a bien été publié." : `${selectedIds.length} événements ont bien été publiés.`
+    );
+  }
+
+  function deleteSelected() {
+    return performEventAction(
+      selectedIds,
+      deleteEvent,
+      selectedIds.length === 1 ? "L’événement a bien été supprimé." : `${selectedIds.length} événements ont bien été supprimés.`
+    );
   }
 
   async function duplicateEvent(event: EventItem) {
@@ -534,8 +547,11 @@ export default function AdminEventsPage() {
     const target = events.find((event) => event.id === id);
     if (!target) return;
     const nextStatus: Status = target.status === "Publié" ? "Masqué" : "Publié";
-    setActionId(null);
-    await patchEvent(id, { status: nextStatus });
+    await performEventAction(
+      [id],
+      (eventId) => changePublication(eventId, nextStatus),
+      nextStatus === "Publié" ? "L’événement a bien été publié." : "L’événement a bien été masqué."
+    );
   }
 
   async function saveEvent() {
@@ -668,10 +684,10 @@ export default function AdminEventsPage() {
       </header>
 
       {successMsg && (
-        <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-[#1e6b38]">
+        <div className="fixed bottom-5 right-5 z-[110] flex w-[calc(100%-2.5rem)] max-w-sm items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-[#1e6b38] shadow-lg">
           <div className="flex items-center gap-2">
             <CheckCircle2 size={18} className="shrink-0 text-[#1e6b38]" />
-            <span>{successMsg}</span>
+            <span role="status">{successMsg}</span>
           </div>
           <button
             type="button"
@@ -1048,6 +1064,7 @@ export default function AdminEventsPage() {
       {selected && (
         <EventDetails
           event={selected}
+          onSuccess={setSuccessMsg}
           onRegisteredChange={(registered) =>
             setEvents((current) =>
               current.map((event) =>
@@ -1398,11 +1415,13 @@ function EventDetails({
   onClose,
   onEdit,
   onRegisteredChange,
+  onSuccess,
 }: {
   event: EventItem;
   onClose: () => void;
   onEdit: () => void;
   onRegisteredChange: (registered: number) => void;
+  onSuccess: (message: string) => void;
 }) {
   const percent =
     event.capacity > 0
@@ -1464,6 +1483,7 @@ function EventDetails({
         key={event.id}
         eventId={event.id}
         onRegisteredChange={onRegisteredChange}
+        onSuccess={onSuccess}
       />
 
       <div className="mt-5 grid grid-cols-1 gap-2">
@@ -1498,9 +1518,11 @@ const participantDate = new Intl.DateTimeFormat("fr-TN", {
 function EventParticipants({
   eventId,
   onRegisteredChange,
+  onSuccess,
 }: {
   eventId: string;
   onRegisteredChange: (registered: number) => void;
+  onSuccess: (message: string) => void;
 }) {
   const [offset, setOffset] = useState(0);
   const [reload, setReload] = useState(0);
@@ -1598,6 +1620,9 @@ function EventParticipants({
           ),
         });
       }
+      onSuccess(action === "reject"
+        ? "L’inscription a été refusée et supprimée."
+        : "L’inscription a bien été confirmée.");
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Impossible de modifier l’inscription.");
     } finally {

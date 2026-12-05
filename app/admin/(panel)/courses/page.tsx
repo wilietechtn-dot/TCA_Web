@@ -7,6 +7,7 @@ import {
   BookOpen,
   CalendarDays,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -29,7 +30,7 @@ import {
   X,
 } from "lucide-react";
 
-type Family = "A" | "B1" | "B2";
+type Family = "A1" | "A2" | "B1" | "B2" | "C1";
 type SingleFormat = "Présentiel" | "En ligne" | "Hybride";
 
 type Course = {
@@ -63,9 +64,11 @@ type RegistrationSummary = {
 
 const tabs: Array<{ label: string; value: "Tous" | Family }> = [
   { label: "Tous les cours", value: "Tous" },
-  { label: "Niveau A (A1 – A2)", value: "A" },
+  { label: "Niveau A1", value: "A1" },
+  { label: "Niveau A2", value: "A2" },
   { label: "Niveau B1", value: "B1" },
   { label: "Niveau B2", value: "B2" },
+  { label: "Niveau C1", value: "C1" },
 ];
 
 const formatOptions: SingleFormat[] = ["Présentiel", "En ligne", "Hybride"];
@@ -78,13 +81,16 @@ const levelOptions = [
   "B1.2",
   "B2.1",
   "B2.2",
+  "C1.1",
+  "C1.2",
 ];
 
 function inferFamily(level: string): Family {
-  const upper = level.toUpperCase();
-  if (upper.startsWith("B2")) return "B2";
-  if (upper.startsWith("B1")) return "B1";
-  return "A";
+  const prefix = level.trim().slice(0, 2).toUpperCase();
+  if (prefix === "A2" || prefix === "B1" || prefix === "B2" || prefix === "C1") {
+    return prefix;
+  }
+  return "A1";
 }
 
 function normalizeSingleFormat(raw: unknown): SingleFormat {
@@ -123,10 +129,7 @@ function mapRowToCourse(row: Record<string, unknown>): Course {
     capacity: Number(row.capacity) || 20,
     start_date: String(row.start_date ?? row.startDate ?? "Prochainement").trim(),
     schedule: String(row.schedule ?? "Lun · Mer · Ven (09h00 – 12h00)").trim(),
-    family:
-      row.family === "A" || row.family === "B1" || row.family === "B2"
-        ? row.family
-        : inferFamily(level),
+    family: inferFamily(level),
     format,
     image: String(row.image ?? "").trim(),
     status,
@@ -139,9 +142,13 @@ function mapRowToCourse(row: Record<string, unknown>): Course {
 export default function AdminCoursesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [registrations, setRegistrations] = useState<RegistrationSummary[]>([]);
+  const [rosterReady, setRosterReady] = useState(false);
+  const [rosterError, setRosterError] = useState("");
+  const [rosterBusy, setRosterBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<"Tous" | Family>("Tous");
   const [formatFilter, setFormatFilter] = useState("Tous");
@@ -164,7 +171,7 @@ export default function AdminCoursesPage() {
     try {
       const [coursesRes, regRes] = await Promise.all([
         fetch("/api/courses", { cache: "no-store" }),
-        fetch("/api/registrations", { cache: "no-store" }),
+        fetch("/api/registrations?all=true", { cache: "no-store" }),
       ]);
 
       const data = await coursesRes.json();
@@ -177,24 +184,26 @@ export default function AdminCoursesPage() {
         );
       }
 
-      if (regRes.ok) {
-        const regData = await regRes.json();
-        if (Array.isArray(regData.registrations)) {
-          setRegistrations(
-            regData.registrations.map((r: Record<string, unknown>) => ({
-              id: String(r.id ?? ""),
-              candidate_name: String(r.candidate_name ?? r.name ?? "Candidat"),
-              email: String(r.email ?? ""),
-              phone: String(r.phone ?? ""),
-              course: String(r.course ?? ""),
-              course_id: r.course_id ? String(r.course_id) : null,
-              level: String(r.level ?? ""),
-              format: String(r.format ?? "Présentiel"),
-              status: String(r.status ?? "En attente"),
-            }))
-          );
-        }
+      const regData = await regRes.json().catch(() => null);
+      if (!regRes.ok || !Array.isArray(regData?.registrations)) {
+        setRosterError(regData?.error ?? "Impossible de charger la liste des apprenants.");
+        return;
       }
+
+      setRegistrations(
+        regData.registrations.map((r: Record<string, unknown>) => ({
+          id: String(r.id ?? ""),
+          candidate_name: String(r.candidate_name ?? r.name ?? "Candidat"),
+          email: String(r.email ?? ""),
+          phone: String(r.phone ?? ""),
+          course: String(r.course ?? ""),
+          course_id: r.course_id ? String(r.course_id) : null,
+          level: String(r.level ?? ""),
+          format: String(r.format ?? "Présentiel"),
+          status: String(r.status ?? "En attente"),
+        }))
+      );
+      setRosterReady(true);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Erreur lors du chargement."
@@ -205,25 +214,37 @@ export default function AdminCoursesPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    const timer = window.setTimeout(() => void loadData(), 0);
+    return () => window.clearTimeout(timer);
   }, [loadData]);
 
-  const coursesWithCounts = useMemo(() => {
-    return courses.map((course) => {
-      const linkedCount = registrations.filter((reg) => {
-        if (reg.status === "Annulée") return false;
-        if (reg.course_id && reg.course_id === course.id) return true;
-        return (
-          reg.course.trim().toLowerCase() === course.title.trim().toLowerCase()
-        );
-      }).length;
+  const rosters = useMemo(() => {
+    const coursesByTitle = new Map<string, string | null>();
+    const byId = new Map<string, RegistrationSummary[]>(
+      courses.map((course) => [course.id, []])
+    );
 
-      return {
-        ...course,
-        students_count: Math.max(linkedCount, course.students_count || 0),
-      };
-    });
+    for (const course of courses) {
+      const title = course.title.trim().toLowerCase();
+      coursesByTitle.set(title, coursesByTitle.has(title) ? null : course.id);
+    }
+
+    for (const registration of registrations) {
+      if (registration.status === "Annulée") continue;
+      const title = registration.course.trim().toLowerCase();
+      const courseId = registration.course_id ?? coursesByTitle.get(title);
+      if (courseId) byId.get(courseId)?.push(registration);
+    }
+
+    return byId;
   }, [courses, registrations]);
+
+  const coursesWithCounts = useMemo(() =>
+    courses.map((course) => ({
+      ...course,
+      students_count: rosterReady ? rosters.get(course.id)?.length ?? 0 : course.students_count,
+    })),
+  [courses, rosters, rosterReady]);
 
   const filteredCourses = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -262,51 +283,76 @@ export default function AdminCoursesPage() {
     setActionId(null);
   }
 
+  async function updateAssignment(
+    registration: RegistrationSummary,
+    target: Course | null,
+    verifySource = false
+  ) {
+    const assignment = target
+      ? {
+          course_id: target.id,
+          course: target.title,
+          level: target.level,
+          format: target.format,
+          status: "Confirmée",
+        }
+      : { course_id: null, course: "" };
+
+    const res = await fetch(`/api/registrations/${encodeURIComponent(registration.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...assignment,
+        expectedAssignment: verifySource
+          ? { courseId: registration.course_id, course: registration.course }
+          : undefined,
+      }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(data?.error ?? "Impossible de modifier l’affectation.");
+    }
+
+    setRegistrations((current) =>
+      current.map((item) => item.id === registration.id ? { ...item, ...assignment } : item)
+    );
+  }
+
   async function handleAssignStudent() {
-    if (!assignCourseTarget || !selectedRegId) return;
+    const registration = registrations.find((item) => item.id === selectedRegId);
+    if (!assignCourseTarget || !registration || assigningStudent || rosterBusy) return;
 
     setAssigningStudent(true);
     setErrorMsg("");
+    setSuccessMsg("");
     try {
-      const res = await fetch(`/api/registrations/${selectedRegId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          course_id: assignCourseTarget.id,
-          course: assignCourseTarget.title,
-          level: assignCourseTarget.level,
-          format: assignCourseTarget.format,
-          status: "Confirmée",
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Échec de l'affectation.");
-      }
-
-      setRegistrations((current) =>
-        current.map((item) =>
-          item.id === selectedRegId
-            ? {
-                ...item,
-                course_id: assignCourseTarget.id,
-                course: assignCourseTarget.title,
-                level: assignCourseTarget.level,
-                format: assignCourseTarget.format,
-                status: "Confirmée",
-              }
-            : item
-        )
-      );
-
+      await updateAssignment(registration, assignCourseTarget);
       setAssignCourseTarget(null);
       setSelectedRegId("");
+      setSuccessMsg("L’apprenant a bien été affecté au cours.");
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Erreur lors de l'affectation."
-      );
+      setErrorMsg(err instanceof Error ? err.message : "Erreur lors de l’affectation.");
     } finally {
       setAssigningStudent(false);
+    }
+  }
+
+  async function changeRosterAssignment(registration: RegistrationSummary, target: Course | null) {
+    if (rosterBusy || assigningStudent) return;
+    if (!target && !window.confirm(`Retirer ${registration.candidate_name} de ce cours ?`)) return;
+
+    setRosterBusy(true);
+    setRosterError("");
+    setSuccessMsg("");
+    try {
+      await updateAssignment(registration, target, true);
+      setSuccessMsg(target
+        ? `L’apprenant a été transféré vers « ${target.title} ».`
+        : "L’apprenant a été retiré du cours. Son inscription est conservée.");
+    } catch (err) {
+      setRosterError(err instanceof Error ? err.message : "Impossible de modifier la liste.");
+    } finally {
+      setRosterBusy(false);
     }
   }
 
@@ -345,7 +391,7 @@ export default function AdminCoursesPage() {
       capacity: 20,
       start_date: "20 oct. 2026",
       schedule: "Lun · Mer · Ven (09h00 – 12h00)",
-      family: "A",
+      family: "A1",
       format: "Présentiel",
       image: "",
       status: "Actif",
@@ -372,9 +418,14 @@ export default function AdminCoursesPage() {
     const resolvedTitle =
       draft.title.trim() || buildDefaultTitle(draft.level, draft.format);
     const resolvedFamily = inferFamily(draft.level);
+    // La colonne family utilise le regroupement historique A, B1 ou B2.
+    const storedFamily = resolvedFamily === "B1" || resolvedFamily === "B2"
+      ? resolvedFamily
+      : "A";
 
     setSaving(true);
     setErrorMsg("");
+    setSuccessMsg("");
     try {
       if (editing) {
         const res = await fetch(`/api/courses/${draft.id}`, {
@@ -388,7 +439,7 @@ export default function AdminCoursesPage() {
             start_date: draft.start_date,
             startDate: draft.start_date,
             teacher: "",
-            family: resolvedFamily,
+            family: storedFamily,
             format: draft.format,
             formats: [draft.format],
             image: draft.image,
@@ -436,7 +487,7 @@ export default function AdminCoursesPage() {
             startDate: draft.start_date,
             schedule: draft.schedule,
             teacher: "",
-            family: resolvedFamily,
+            family: storedFamily,
             format: draft.format,
             formats: [draft.format],
             image: draft.image,
@@ -461,6 +512,7 @@ export default function AdminCoursesPage() {
       setModalOpen(false);
       setEditing(false);
       setDraft(null);
+      setSuccessMsg(editing ? "Le cours a bien été modifié." : "Le cours a bien été créé.");
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Erreur lors de l'enregistrement."
@@ -472,6 +524,7 @@ export default function AdminCoursesPage() {
 
   async function deleteOne(id: string) {
     setErrorMsg("");
+    setSuccessMsg("");
     try {
       const res = await fetch(`/api/courses/${id}`, { method: "DELETE" });
       const data = await res.json();
@@ -480,7 +533,8 @@ export default function AdminCoursesPage() {
       }
       setCourses((current) => current.filter((item) => item.id !== id));
       setSelectedIds((current) => current.filter((item) => item !== id));
-      if (detailId === id) setDetailId(null);
+      setDetailId((current) => (current === id ? null : current));
+      setSuccessMsg("Le cours a bien été supprimé.");
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Erreur lors de la suppression."
@@ -493,28 +547,39 @@ export default function AdminCoursesPage() {
   async function deleteSelected() {
     if (selectedIds.length === 0) return;
     setErrorMsg("");
-    try {
-      await Promise.all(
-        selectedIds.map(async (id) => {
-          const res = await fetch(`/api/courses/${id}`, { method: "DELETE" });
-          const data = await res.json();
-          if (!res.ok) {
-            throw new Error(data.error || "Échec de la suppression.");
-          }
-        })
-      );
-      setCourses((current) =>
-        current.filter((item) => !selectedIds.includes(item.id))
-      );
-      if (detailId !== null && selectedIds.includes(detailId)) setDetailId(null);
-      setSelectedIds([]);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : "Erreur lors de la suppression groupée."
-      );
+    setSuccessMsg("");
+    const results = await Promise.allSettled(
+      selectedIds.map(async (id) => {
+        const res = await fetch(`/api/courses/${id}`, { method: "DELETE" });
+        if (!res.ok) {
+          const data = await res.json().catch(() => null);
+          throw new Error(data?.error || "Échec de la suppression.");
+        }
+        return id;
+      })
+    );
+
+    const deletedIds = new Set(
+      results.flatMap((result) => result.status === "fulfilled" ? [result.value] : [])
+    );
+    if (deletedIds.size > 0) {
+      setCourses((current) => current.filter((course) => !deletedIds.has(course.id)));
+      setSelectedIds((current) => current.filter((id) => !deletedIds.has(id)));
+      setDetailId((current) => current && deletedIds.has(current) ? null : current);
     }
+
+    const failedCount = results.length - deletedIds.size;
+    if (failedCount > 0) {
+      const failure = results.find((result) => result.status === "rejected");
+      const reason = failure?.reason;
+      const summary = `${deletedIds.size} sur ${results.length} cours supprimés.`;
+      setErrorMsg(reason instanceof Error ? `${summary} ${reason.message}` : summary);
+      return;
+    }
+
+    setSuccessMsg(deletedIds.size === 1
+      ? "Le cours a bien été supprimé."
+      : `${deletedIds.size} cours ont bien été supprimés.`);
   }
 
   function handleExportCsv() {
@@ -550,6 +615,7 @@ export default function AdminCoursesPage() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    setSuccessMsg("Le téléchargement du fichier CSV a été lancé.");
   }
 
   return (
@@ -588,6 +654,16 @@ export default function AdminCoursesPage() {
           </button>
         </div>
       </header>
+
+      {successMsg && (
+        <div className="fixed bottom-5 right-5 z-[80] flex w-[calc(100%-2.5rem)] max-w-sm items-center gap-3 rounded-xl border border-[#24723d]/25 bg-[#e4f4e8] px-4 py-3 text-sm font-medium text-[#24723d] shadow-lg">
+          <CheckCircle2 size={19} aria-hidden="true" className="shrink-0" />
+          <p role="status" className="flex-1">{successMsg}</p>
+          <button type="button" aria-label="Fermer le message" onClick={() => setSuccessMsg("")}>
+            <X size={17} />
+          </button>
+        </div>
+      )}
 
       {errorMsg && (
         <div
@@ -867,6 +943,12 @@ export default function AdminCoursesPage() {
       {selectedCourse && (
         <DetailsPanel
           course={selectedCourse}
+          learners={rosters.get(selectedCourse.id) ?? []}
+          destinationCourses={courses.filter((course) => course.id !== selectedCourse.id)}
+          rosterBusy={rosterBusy || assigningStudent}
+          rosterReady={rosterReady}
+          rosterError={rosterError}
+          onChangeAssignment={changeRosterAssignment}
           onClose={() => setDetailId(null)}
           onEdit={() => startEdit(selectedCourse)}
           onAssign={() => openAssignModal(selectedCourse)}
@@ -1089,10 +1171,12 @@ function CheckBox({
 
 function LevelBadge({ course }: { course: Course }) {
   const style =
-    course.family === "A"
+    (course.family === "A1" || course.family === "A2")
       ? "bg-[#f4b335] text-[#3b2a11]"
       : course.family === "B1"
       ? "bg-[#e9151d] text-white"
+      : course.family === "C1"
+      ? "bg-violet-800 text-white"
       : "bg-[#30261f] text-white";
   return (
     <span
@@ -1119,7 +1203,7 @@ function CourseStatusBadge({ status }: { status: Course["status"] }) {
 }
 
 function getRowColor(family: Family, index: number) {
-  if (family === "A") {
+  if (family === "A1" || family === "A2") {
     return index % 2 === 0
       ? "bg-[#fff6dc] hover:bg-[#f9edc8]"
       : "bg-[#fcedcf] hover:bg-[#f5e2bb]";
@@ -1129,6 +1213,12 @@ function getRowColor(family: Family, index: number) {
     return index % 2 === 0
       ? "bg-[#fdebea] hover:bg-[#f8ddda]"
       : "bg-[#f8e2df] hover:bg-[#f2d4d0]";
+  }
+
+  if (family === "C1") {
+    return index % 2 === 0
+      ? "bg-violet-50 hover:bg-violet-100"
+      : "bg-violet-100/50 hover:bg-violet-100";
   }
 
   return index % 2 === 0
@@ -1163,11 +1253,23 @@ function ActionButton({
 
 function DetailsPanel({
   course,
+  learners,
+  destinationCourses,
+  rosterBusy,
+  rosterReady,
+  rosterError,
+  onChangeAssignment,
   onClose,
   onEdit,
   onAssign,
 }: {
   course: Course;
+  learners: RegistrationSummary[];
+  destinationCourses: Course[];
+  rosterBusy: boolean;
+  rosterReady: boolean;
+  rosterError: string;
+  onChangeAssignment: (registration: RegistrationSummary, target: Course | null) => void;
   onClose: () => void;
   onEdit: () => void;
   onAssign: () => void;
@@ -1225,19 +1327,31 @@ function DetailsPanel({
         />
       </div>
 
-      <div className="py-5">
-        <p className="flex items-center gap-2 text-sm font-bold">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#f9dddd] text-[#df171d]">
-            <BookOpen size={15} />
-          </span>
-          Description du programme
-        </p>
-        <p className="mt-3 rounded-xl bg-[#f2e6d7] p-4 text-sm leading-6 text-[#514940]">
-          {course.description}
-        </p>
-      </div>
+      <section className="space-y-3 border-b border-[#eadbc9] py-5">
+        <h3 className="flex items-center gap-2 text-sm font-bold">
+          <Users size={17} className="text-[#df171d]" />
+          Apprenants du cours
+        </h3>
+        {rosterError && <p role="alert" className="text-xs text-[#bd1117]">{rosterError}</p>}
+        {rosterReady && learners.length === 0 && (
+          <p className="text-xs text-[#686158]">Aucun apprenant dans ce cours.</p>
+        )}
+        {learners.length > 0 && (
+          <ul className="space-y-2">
+            {learners.map((learner) => (
+              <CourseLearner
+                key={learner.id}
+                learner={learner}
+                courses={destinationCourses}
+                busy={rosterBusy}
+                onChangeAssignment={(target) => onChangeAssignment(learner, target)}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
 
-      <div className="space-y-3">
+      <div className="space-y-3 pt-5">
         <button
           type="button"
           onClick={onAssign}
@@ -1257,6 +1371,62 @@ function DetailsPanel({
         </button>
       </div>
     </aside>
+  );
+}
+
+function CourseLearner({
+  learner,
+  courses,
+  busy,
+  onChangeAssignment,
+}: {
+  learner: RegistrationSummary;
+  courses: Course[];
+  busy: boolean;
+  onChangeAssignment: (target: Course | null) => void;
+}) {
+  const [destinationId, setDestinationId] = useState("");
+  const target = courses.find((course) => course.id === destinationId);
+
+  return (
+    <li className="space-y-2 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] p-3">
+      <p className="break-words text-sm font-bold">{learner.candidate_name}</p>
+      {learner.email && <p className="break-all text-xs text-[#686158]">{learner.email}</p>}
+      <label className="block text-xs font-semibold">
+        Cours de destination
+        <select
+          value={destinationId}
+          onChange={(event) => setDestinationId(event.target.value)}
+          disabled={busy || courses.length === 0}
+          className="mt-1 w-full rounded-lg border border-[#e4d1bb] bg-white px-2 py-2"
+        >
+          <option value="">Sélectionner un autre cours</option>
+          {courses.map((course) => (
+            <option key={course.id} value={course.id}>
+              {course.title} · {course.level} · {course.format}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="flex flex-wrap gap-2 text-xs font-bold">
+        <button
+          type="button"
+          disabled={!target || busy}
+          onClick={() => { if (target) onChangeAssignment(target); }}
+          className="rounded-lg bg-[#30261f] px-3 py-2 text-white disabled:opacity-50"
+        >
+          Transférer
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onChangeAssignment(null)}
+          className="rounded-lg border border-[#df171d] px-3 py-2 text-[#bd1117] disabled:opacity-50"
+        >
+          Retirer du cours
+        </button>
+      </div>
+    </li>
   );
 }
 
@@ -1363,6 +1533,9 @@ function CourseModal({
               }}
               className="mt-2 h-11 w-full rounded-xl border border-[#e4d1bb] bg-white px-3 font-semibold outline-none focus:border-[#e9151d] focus:ring-4 focus:ring-[#e9151d]/10"
             >
+              {!levelOptions.includes(draft.level) && (
+                <option value={draft.level}>{draft.level}</option>
+              )}
               {levelOptions.map((lvl) => (
                 <option key={lvl} value={lvl}>
                   {lvl}

@@ -23,7 +23,6 @@ import {
   Phone,
   Plus,
   Search,
-  Trash2,
   UserCheck,
   Users,
   X,
@@ -194,6 +193,7 @@ export default function AdminConsultationsPage() {
   const [consultations, setConsultations] = useState<ConsultationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<"Toutes" | ConsultationStatus>(
     "Toutes"
@@ -204,9 +204,10 @@ export default function AdminConsultationsPage() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [mutatingId, setMutatingId] = useState<string | null>(null);
 
-  const fetchConsultations = useCallback(async () => {
+  const fetchConsultations = useCallback(async (notify = false) => {
     setLoading(true);
     setErrorMsg("");
+    setSuccessMsg("");
     try {
       const response = await fetch("/api/consultations", { cache: "no-store" });
       const data = await response.json();
@@ -221,6 +222,7 @@ export default function AdminConsultationsPage() {
       setConsultations(
         rows.map((row: Record<string, unknown>) => mapRowToConsultation(row))
       );
+      if (notify) setSuccessMsg("La liste des consultations a été actualisée.");
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -233,7 +235,8 @@ export default function AdminConsultationsPage() {
   }, []);
 
   useEffect(() => {
-    fetchConsultations();
+    const timer = window.setTimeout(() => void fetchConsultations(), 0);
+    return () => window.clearTimeout(timer);
   }, [fetchConsultations]);
 
   const filteredConsultations = useMemo(() => {
@@ -287,9 +290,11 @@ export default function AdminConsultationsPage() {
     }
   }
 
-  async function changeStatus(id: string, status: ConsultationStatus) {
+  async function changeStatus(id: string, status: "Confirmée" | "À contacter") {
+    if (mutatingId) return;
     setMutatingId(id);
     setErrorMsg("");
+    setSuccessMsg("");
     try {
       const response = await fetch(`/api/consultations/${id}`, {
         method: "PATCH",
@@ -304,6 +309,9 @@ export default function AdminConsultationsPage() {
       setConsultations((current) =>
         current.map((item) => (item.id === id ? { ...item, status } : item))
       );
+      setSuccessMsg(
+        status === "Confirmée" ? "La consultation a été confirmée." : "La demande est passée au statut « À contacter »."
+      );
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Erreur lors de la mise à jour."
@@ -315,8 +323,10 @@ export default function AdminConsultationsPage() {
   }
 
   async function updateSchedule(id: string, rawDate: string, rawTime: string) {
+    if (mutatingId) return;
     setMutatingId(id);
     setErrorMsg("");
+    setSuccessMsg("");
     const formattedDate = formatDateLabel(rawDate, null);
     const formattedTime = rawTime.trim() || "À planifier";
 
@@ -373,6 +383,7 @@ export default function AdminConsultationsPage() {
           };
         })
       );
+      setSuccessMsg("La date et l’heure de la consultation ont été mises à jour.");
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -384,92 +395,65 @@ export default function AdminConsultationsPage() {
     }
   }
 
-  async function confirmSelected() {
-    if (selectedIds.length === 0) return;
+  async function manageRequests(ids: string[], action: "confirm" | "refuse") {
+    if (ids.length === 0 || mutatingId) return;
+
+    const refusing = action === "refuse";
+    const multiple = ids.length > 1;
+    if (refusing && !window.confirm(
+      multiple
+        ? `Refuser et supprimer définitivement ces ${ids.length} demandes ?`
+        : "Refuser et supprimer définitivement cette demande ?"
+    )) return;
+
+    setMutatingId(ids[0]);
     setErrorMsg("");
-    try {
-      await Promise.all(
-        selectedIds.map(async (id) => {
-          const response = await fetch(`/api/consultations/${id}`, {
+    setSuccessMsg("");
+    const results = await Promise.allSettled(ids.map(async (id) => {
+      const response = await fetch(`/api/consultations/${encodeURIComponent(id)}`, refusing
+        ? { method: "DELETE" }
+        : {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ status: "Confirmée" }),
-          });
-          if (!response.ok) {
-            const data = await response.json();
-            throw new Error(data.error || "Erreur lors de la confirmation.");
           }
-        })
       );
-
-      setConsultations((current) =>
-        current.map((item) =>
-          selectedIds.includes(item.id) ? { ...item, status: "Confirmée" } : item
-        )
-      );
-      setSelectedIds([]);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : "Erreur lors de la confirmation groupée."
-      );
-    }
-  }
-
-  async function deleteOne(id: string) {
-    setMutatingId(id);
-    setErrorMsg("");
-    try {
-      const response = await fetch(`/api/consultations/${id}`, {
-        method: "DELETE",
-      });
-      const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error || "Échec de la suppression.");
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.error || "La demande n’a pas pu être modifiée.");
       }
+      return id;
+    }));
 
-      setConsultations((current) => current.filter((item) => item.id !== id));
-      setSelectedIds((current) => current.filter((item) => item !== id));
-      if (detailId === id) setDetailId(null);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Erreur lors de la suppression."
+    const succeeded = new Set(results.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value] : []
+    ));
+    if (succeeded.size > 0) {
+      setConsultations((current) => refusing
+        ? current.filter((item) => !succeeded.has(item.id))
+        : current.map((item) => succeeded.has(item.id) ? { ...item, status: "Confirmée" } : item)
       );
-    } finally {
-      setMutatingId(null);
-      setOpenedAction(null);
+      setSelectedIds((current) => current.filter((id) => !succeeded.has(id)));
+      if (refusing) {
+        setDetailId((current) => current && succeeded.has(current) ? null : current);
+      }
     }
-  }
 
-  async function deleteSelected() {
-    if (selectedIds.length === 0) return;
-    setErrorMsg("");
-    try {
-      await Promise.all(
-        selectedIds.map(async (id) => {
-          const response = await fetch(`/api/consultations/${id}`, {
-            method: "DELETE",
-          });
-          if (!response.ok) {
-            const data = await response.json();
-            throw new Error(data.error || "Erreur lors de la suppression.");
-          }
-        })
-      );
+    setMutatingId(null);
+    setOpenedAction(null);
 
-      setConsultations((current) =>
-        current.filter((item) => !selectedIds.includes(item.id))
-      );
-      if (detailId !== null && selectedIds.includes(detailId)) setDetailId(null);
-      setSelectedIds([]);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : "Erreur lors de la suppression groupée."
-      );
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure) {
+      const message = failure.reason instanceof Error
+        ? failure.reason.message : "L’action a échoué.";
+      setErrorMsg(multiple ? `${succeeded.size} sur ${ids.length} demandes traitées. ${message}` : message);
+      return;
     }
+
+    setSuccessMsg(refusing
+      ? (multiple ? `${ids.length} demandes ont été refusées et supprimées.` : "La demande a été refusée et supprimée.")
+      : (multiple ? `${ids.length} consultations ont été confirmées.` : "La consultation a été confirmée.")
+    );
   }
 
   function handleExportCsv() {
@@ -509,6 +493,7 @@ export default function AdminConsultationsPage() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    setSuccessMsg("Le téléchargement du fichier CSV a été lancé.");
   }
 
   const pendingCount = consultations.filter(
@@ -551,7 +536,8 @@ export default function AdminConsultationsPage() {
 
           <button
             type="button"
-            onClick={fetchConsultations}
+            onClick={() => void fetchConsultations(true)}
+            disabled={loading || mutatingId !== null}
             className="flex h-12 items-center gap-2 rounded-xl bg-[#df171d] px-5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(223,23,29,.2)] hover:bg-[#bd1117]"
           >
             <Plus size={19} />
@@ -559,6 +545,16 @@ export default function AdminConsultationsPage() {
           </button>
         </div>
       </header>
+
+      {successMsg && (
+        <div className="fixed bottom-5 right-5 z-[80] flex w-[calc(100%-2.5rem)] max-w-sm items-center gap-3 rounded-xl border border-[#24723d]/25 bg-[#e4f4e8] px-4 py-3 text-sm font-medium text-[#24723d] shadow-lg">
+          <CheckCircle2 size={19} aria-hidden="true" className="shrink-0" />
+          <p role="status" className="flex-1">{successMsg}</p>
+          <button type="button" aria-label="Fermer le message" onClick={() => setSuccessMsg("")}>
+            <X size={17} />
+          </button>
+        </div>
+      )}
 
       {errorMsg && (
         <div
@@ -822,13 +818,8 @@ export default function AdminConsultationsPage() {
                               <ActionButton
                                 icon={XCircle}
                                 label="Refuser"
-                                onClick={() => changeStatus(item.id, "Refusée")}
-                              />
-                              <ActionButton
-                                icon={Trash2}
-                                label="Supprimer"
                                 danger
-                                onClick={() => deleteOne(item.id)}
+                                onClick={() => void manageRequests([item.id], "refuse")}
                               />
                             </div>
                           )}
@@ -858,7 +849,8 @@ export default function AdminConsultationsPage() {
                   </span>
                   <button
                     type="button"
-                    onClick={confirmSelected}
+                    onClick={() => void manageRequests(selectedIds, "confirm")}
+                    disabled={mutatingId !== null}
                     className="flex items-center gap-2 rounded-lg bg-[#df171d] px-4 py-2 text-xs font-bold text-white"
                   >
                     <Check size={15} />
@@ -866,11 +858,12 @@ export default function AdminConsultationsPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={deleteSelected}
+                    onClick={() => void manageRequests(selectedIds, "refuse")}
+                    disabled={mutatingId !== null}
                     className="flex items-center gap-2 rounded-lg border border-[#df171d] px-4 py-2 text-xs font-bold text-[#df171d]"
                   >
-                    <Trash2 size={15} />
-                    Supprimer
+                    <XCircle size={15} />
+                    Refuser
                   </button>
                 </div>
               )}
@@ -897,14 +890,15 @@ export default function AdminConsultationsPage() {
       {/* ================= PANNEAU LATÉRAL DÉTAILS ================= */}
       {selectedItem && (
         <DetailsPanel
+          key={JSON.stringify([selectedItem.id, selectedItem.date, selectedItem.time])}
           item={selectedItem}
-          saving={mutatingId === selectedItem.id}
+          saving={mutatingId !== null}
           onClose={() => setDetailId(null)}
           onSaveSchedule={(dateVal, timeVal) =>
             updateSchedule(selectedItem.id, dateVal, timeVal)
           }
           onConfirm={() => changeStatus(selectedItem.id, "Confirmée")}
-          onRefuse={() => changeStatus(selectedItem.id, "Refusée")}
+          onRefuse={() => void manageRequests([selectedItem.id], "refuse")}
         />
       )}
     </div>
@@ -1092,18 +1086,8 @@ function DetailsPanel({
   const [timeInput, setTimeInput] = useState(
     item.time === "À planifier" ? "" : item.time
   );
-  const [savedNotice, setSavedNotice] = useState(false);
-
-  useEffect(() => {
-    setDateInput(toIsoDateInput(item.date));
-    setTimeInput(item.time === "À planifier" ? "" : item.time);
-    setSavedNotice(false);
-  }, [item.id, item.date, item.time]);
-
-  async function handleSaveDate() {
-    if (!dateInput) return;
-    await onSaveSchedule(dateInput, timeInput);
-    setSavedNotice(true);
+  function handleSaveDate() {
+    if (dateInput && !saving) void onSaveSchedule(dateInput, timeInput);
   }
 
   const cleanPhone = item.phone.replace(/\D/g, "");
@@ -1209,7 +1193,6 @@ function DetailsPanel({
               value={dateInput}
               onChange={(event) => {
                 setDateInput(event.target.value);
-                setSavedNotice(false);
               }}
               aria-label="Date souhaitée de consultation"
               className="h-10 rounded-lg border border-[#e4d1bb] bg-[#fffaf4] px-2.5 text-xs font-semibold outline-none focus:border-[#e9151d]"
@@ -1219,7 +1202,6 @@ function DetailsPanel({
               value={timeInput}
               onChange={(event) => {
                 setTimeInput(event.target.value);
-                setSavedNotice(false);
               }}
               placeholder="Ex: 14h30"
               aria-label="Heure souhaitée de consultation"
@@ -1228,15 +1210,9 @@ function DetailsPanel({
           </div>
 
           <div className="mt-2.5 flex items-center justify-between gap-2">
-            {savedNotice ? (
-              <span className="text-xs font-semibold text-[#24723d]">
-                Date mise à jour
-              </span>
-            ) : (
-              <span className="text-[11px] text-[#686158]">
-                {item.date} - {item.time}
-              </span>
-            )}
+            <span className="text-[11px] text-[#686158]">
+              {item.date} - {item.time}
+            </span>
             <button
               type="button"
               disabled={saving || !dateInput}
@@ -1266,6 +1242,7 @@ function DetailsPanel({
         <button
           type="button"
           onClick={onConfirm}
+          disabled={saving}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#e9151d] px-5 py-3.5 text-sm font-bold text-white hover:bg-[#bd1117]"
         >
           <Check size={19} />
@@ -1275,6 +1252,7 @@ function DetailsPanel({
         <button
           type="button"
           onClick={onRefuse}
+          disabled={saving}
           className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-5 py-3 text-sm font-bold text-[#686158] hover:border-[#df171d] hover:text-[#df171d]"
         >
           <XCircle size={18} />
