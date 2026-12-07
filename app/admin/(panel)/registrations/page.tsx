@@ -10,7 +10,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
-  Download,
   Eye,
   GraduationCap,
   Loader2,
@@ -388,41 +387,6 @@ export default function AdminRegistrationsPage() {
     }
   }
 
-  function handleExportCsv() {
-    const headers = [
-      "Candidat",
-      "Formation",
-      "Format",
-      "Date",
-      "Téléphone",
-      "Email",
-      "Ville",
-      "Statut",
-    ];
-    const rows = registrations.map((r) =>
-      [
-        `"${r.name.replace(/"/g, '""')}"`,
-        `"${r.course.replace(/"/g, '""')}"`,
-        `"${r.format.replace(/"/g, '""')}"`,
-        `"${r.date.replace(/"/g, '""')}"`,
-        `"${r.phone.replace(/"/g, '""')}"`,
-        `"${r.email.replace(/"/g, '""')}"`,
-        `"${r.city.replace(/"/g, '""')}"`,
-        `"${r.status.replace(/"/g, '""')}"`,
-      ].join(",")
-    );
-    const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", "toutes-inscriptions-tca.csv");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }
-
   return (
     <div className="min-h-screen bg-[#f4eee5] text-[#211f1c]">
       <header className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
@@ -558,14 +522,6 @@ export default function AdminRegistrationsPage() {
               onChange={setFormat}
               options={["Tous", "Présentiel", "En ligne", "Hybride"]}
             />
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="ml-auto flex h-11 items-center gap-2 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4 text-sm font-bold hover:border-[#e9151d]"
-            >
-              <Download size={17} />
-              Exporter
-            </button>
           </div>
 
           <h2 className="px-4 pb-2 pt-3 text-base font-extrabold">

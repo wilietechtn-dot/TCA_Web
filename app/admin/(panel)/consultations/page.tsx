@@ -204,7 +204,7 @@ export default function AdminConsultationsPage() {
   const [openedAction, setOpenedAction] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [mutatingId, setMutatingId] = useState<string | null>(null);
-  const [createdAccounts, setCreatedAccounts] = useState<Record<string, string>>({});
+  const [createdAccounts, setCreatedAccounts] = useState<Record<string, string | null>>({});
   const [activation, setActivation] = useState<{ id: string; link: string } | null>(null);
 
   const fetchConsultations = useCallback(async (notify = false) => {
@@ -263,6 +263,25 @@ export default function AdminConsultationsPage() {
 
   const selectedItem =
     consultations.find((item) => item.id === detailId) ?? null;
+  useEffect(() => {
+    if (!detailId) return;
+    const controller = new AbortController();
+    fetch(`/api/admin/espace-candidat?consultationId=${encodeURIComponent(detailId)}`, {
+      cache: "no-store", signal: controller.signal,
+    }).then(async (response) => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Impossible de vérifier le compte candidat.");
+      if (!controller.signal.aborted) {
+        setCreatedAccounts((current) => ({
+          ...current, [detailId]: current[detailId] ?? data.candidateId ?? null,
+        }));
+      }
+    }).catch((cause: unknown) => {
+      if (!controller.signal.aborted) setErrorMsg(cause instanceof Error ? cause.message : "Impossible de vérifier le compte candidat.");
+    });
+    return () => controller.abort();
+  }, [detailId]);
+
   const allVisibleSelected =
     filteredConsultations.length > 0 &&
     filteredConsultations.every((item) => selectedIds.includes(item.id));
@@ -294,7 +313,7 @@ export default function AdminConsultationsPage() {
   }
 
   async function createCandidateAccount(id: string) {
-    if (mutatingId) return;
+    if (mutatingId || createdAccounts[id] !== null) return;
     setMutatingId(id);
     setErrorMsg("");
     setSuccessMsg("");
@@ -323,7 +342,7 @@ export default function AdminConsultationsPage() {
     }
   }
 
-  async function changeStatus(id: string, status: "Confirmée" | "À contacter") {
+  async function changeStatus(id: string, status: "À contacter") {
     if (mutatingId) return;
     setMutatingId(id);
     setErrorMsg("");
@@ -343,7 +362,7 @@ export default function AdminConsultationsPage() {
         current.map((item) => (item.id === id ? { ...item, status } : item))
       );
       setSuccessMsg(
-        status === "Confirmée" ? "La consultation a été confirmée." : "La demande est passée au statut « À contacter »."
+        "La demande est passée au statut « À contacter »."
       );
     } catch (err) {
       setErrorMsg(
@@ -356,12 +375,12 @@ export default function AdminConsultationsPage() {
   }
 
   async function updateSchedule(id: string, rawDate: string, rawTime: string) {
-    if (mutatingId) return;
+    if (mutatingId || !rawDate || !/^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime)) return;
     setMutatingId(id);
     setErrorMsg("");
     setSuccessMsg("");
     const formattedDate = formatDateLabel(rawDate, null);
-    const formattedTime = rawTime.trim() || "À planifier";
+    const formattedTime = rawTime;
 
     try {
       const response = await fetch(`/api/consultations/${id}`, {
@@ -374,6 +393,7 @@ export default function AdminConsultationsPage() {
           time_label: formattedTime,
           desired_date: rawDate,
           desired_time: formattedTime,
+          status: "Confirmée",
         }),
       });
       const data = await response.json();
@@ -393,6 +413,7 @@ export default function AdminConsultationsPage() {
           if (item.id !== id) return item;
           return {
             ...item,
+            status: "Confirmée",
             date: updatedRow
               ? formatDateLabel(
                   updatedRow.desired_date ??
@@ -416,7 +437,7 @@ export default function AdminConsultationsPage() {
           };
         })
       );
-      setSuccessMsg("La date et l’heure de la consultation ont été mises à jour.");
+      setSuccessMsg("La consultation est confirmée. La date et l’heure ont été enregistrées.");
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -428,12 +449,11 @@ export default function AdminConsultationsPage() {
     }
   }
 
-  async function manageRequests(ids: string[], action: "confirm" | "refuse") {
+  async function refuseRequests(ids: string[]) {
     if (ids.length === 0 || mutatingId) return;
 
-    const refusing = action === "refuse";
     const multiple = ids.length > 1;
-    if (refusing && !window.confirm(
+    if (!window.confirm(
       multiple
         ? `Refuser et supprimer définitivement ces ${ids.length} demandes ?`
         : "Refuser et supprimer définitivement cette demande ?"
@@ -443,14 +463,7 @@ export default function AdminConsultationsPage() {
     setErrorMsg("");
     setSuccessMsg("");
     const results = await Promise.allSettled(ids.map(async (id) => {
-      const response = await fetch(`/api/consultations/${encodeURIComponent(id)}`, refusing
-        ? { method: "DELETE" }
-        : {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: "Confirmée" }),
-          }
-      );
+      const response = await fetch(`/api/consultations/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
         throw new Error(data?.error || "La demande n’a pas pu être modifiée.");
@@ -462,14 +475,9 @@ export default function AdminConsultationsPage() {
       result.status === "fulfilled" ? [result.value] : []
     ));
     if (succeeded.size > 0) {
-      setConsultations((current) => refusing
-        ? current.filter((item) => !succeeded.has(item.id))
-        : current.map((item) => succeeded.has(item.id) ? { ...item, status: "Confirmée" } : item)
-      );
+      setConsultations((current) => current.filter((item) => !succeeded.has(item.id)));
       setSelectedIds((current) => current.filter((id) => !succeeded.has(id)));
-      if (refusing) {
-        setDetailId((current) => current && succeeded.has(current) ? null : current);
-      }
+      setDetailId((current) => current && succeeded.has(current) ? null : current);
     }
 
     setMutatingId(null);
@@ -483,50 +491,7 @@ export default function AdminConsultationsPage() {
       return;
     }
 
-    setSuccessMsg(refusing
-      ? (multiple ? `${ids.length} demandes ont été refusées et supprimées.` : "La demande a été refusée et supprimée.")
-      : (multiple ? `${ids.length} consultations ont été confirmées.` : "La consultation a été confirmée.")
-    );
-  }
-
-  function handleExportCsv() {
-    const headers = [
-      "Référence",
-      "Candidat",
-      "Email",
-      "Téléphone",
-      "Formation",
-      "Date",
-      "Horaire",
-      "Statut",
-      "CV",
-      "Diplôme",
-    ];
-    const rows = filteredConsultations.map((c) =>
-      [
-        `"${c.reference}"`,
-        `"${c.candidateName}"`,
-        `"${c.email}"`,
-        `"${c.phone}"`,
-        `"${c.course}"`,
-        `"${c.date}"`,
-        `"${c.time}"`,
-        `"${c.status}"`,
-        `"${c.cvUrl ?? ""}"`,
-        `"${c.diplomaUrl ?? ""}"`,
-      ].join(",")
-    );
-    const csv = [headers.join(","), ...rows].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", "consultations-tca.csv");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    setSuccessMsg("Le téléchargement du fichier CSV a été lancé.");
+    setSuccessMsg(multiple ? `${ids.length} demandes ont été refusées et supprimées.` : "La demande a été refusée et supprimée.");
   }
 
   const pendingCount = consultations.filter(
@@ -680,14 +645,6 @@ export default function AdminConsultationsPage() {
               <X size={17} />
             </button>
 
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="ml-auto flex h-11 items-center gap-2 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4 text-sm font-bold hover:border-[#e9151d]"
-            >
-              <Download size={17} />
-              Exporter
-            </button>
           </div>
 
           <h2 className="px-4 pb-2 pt-3 text-base font-extrabold">
@@ -834,25 +791,20 @@ export default function AdminConsultationsPage() {
                                   setOpenedAction(null);
                                 }}
                               />
-                              <ActionButton
-                                icon={Check}
-                                label="Confirmer"
-                                onClick={() =>
-                                  changeStatus(item.id, "Confirmée")
-                                }
-                              />
-                              <ActionButton
-                                icon={Mail}
-                                label="À contacter"
-                                onClick={() =>
-                                  changeStatus(item.id, "À contacter")
-                                }
-                              />
+                              {item.status !== "Confirmée" && (
+                                <ActionButton
+                                  icon={Mail}
+                                  label="À contacter"
+                                  onClick={() =>
+                                    changeStatus(item.id, "À contacter")
+                                  }
+                                />
+                              )}
                               <ActionButton
                                 icon={XCircle}
                                 label="Refuser"
                                 danger
-                                onClick={() => void manageRequests([item.id], "refuse")}
+                                onClick={() => void refuseRequests([item.id])}
                               />
                             </div>
                           )}
@@ -882,16 +834,7 @@ export default function AdminConsultationsPage() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => void manageRequests(selectedIds, "confirm")}
-                    disabled={mutatingId !== null}
-                    className="flex items-center gap-2 rounded-lg bg-[#df171d] px-4 py-2 text-xs font-bold text-white"
-                  >
-                    <Check size={15} />
-                    Confirmer
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void manageRequests(selectedIds, "refuse")}
+                    onClick={() => void refuseRequests(selectedIds)}
                     disabled={mutatingId !== null}
                     className="flex items-center gap-2 rounded-lg border border-[#df171d] px-4 py-2 text-xs font-bold text-[#df171d]"
                   >
@@ -936,8 +879,7 @@ export default function AdminConsultationsPage() {
           onSaveSchedule={(dateVal, timeVal) =>
             updateSchedule(selectedItem.id, dateVal, timeVal)
           }
-          onConfirm={() => changeStatus(selectedItem.id, "Confirmée")}
-          onRefuse={() => void manageRequests([selectedItem.id], "refuse")}
+          onRefuse={() => void refuseRequests([selectedItem.id])}
         />
       )}
     </div>
@@ -1114,25 +1056,23 @@ function DetailsPanel({
   saving,
   onClose,
   onSaveSchedule,
-  onConfirm,
   onRefuse,
 }: {
   item: ConsultationItem;
-  candidateId?: string;
+  candidateId?: string | null;
   activationLink?: string;
   onCreateAccount: () => void;
   saving: boolean;
   onClose: () => void;
   onSaveSchedule: (dateVal: string, timeVal: string) => Promise<void>;
-  onConfirm: () => void;
   onRefuse: () => void;
 }) {
   const [dateInput, setDateInput] = useState(() => toIsoDateInput(item.date));
   const [timeInput, setTimeInput] = useState(
-    item.time === "À planifier" ? "" : item.time
+    item.time.replace(/^(\d{1,2})[h:](\d{2}).*$/i, (_, hours: string, minutes: string) => `${hours.padStart(2, "0")}:${minutes}`).match(/^([01]\d|2[0-3]):[0-5]\d$/)?.[0] ?? ""
   );
   function handleSaveDate() {
-    if (dateInput && !saving) void onSaveSchedule(dateInput, timeInput);
+    if (dateInput && timeInput && !saving) void onSaveSchedule(dateInput, timeInput);
   }
 
   const cleanPhone = item.phone.replace(/\D/g, "");
@@ -1243,12 +1183,11 @@ function DetailsPanel({
               className="h-10 rounded-lg border border-[#e4d1bb] bg-[#fffaf4] px-2.5 text-xs font-semibold outline-none focus:border-[#e9151d]"
             />
             <input
-              type="text"
+              type="time"
               value={timeInput}
               onChange={(event) => {
                 setTimeInput(event.target.value);
               }}
-              placeholder="Ex: 14h30"
               aria-label="Heure souhaitée de consultation"
               className="h-10 rounded-lg border border-[#e4d1bb] bg-[#fffaf4] px-2.5 text-xs font-semibold outline-none focus:border-[#e9151d]"
             />
@@ -1260,12 +1199,12 @@ function DetailsPanel({
             </span>
             <button
               type="button"
-              disabled={saving || !dateInput}
+              disabled={saving || !dateInput || !timeInput}
               onClick={handleSaveDate}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#211f1c] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#3a3632] disabled:opacity-50"
             >
               {saving && <Loader2 size={13} className="animate-spin" />}
-              Enregistrer la date
+              {item.status === "Confirmée" ? "Enregistrer le créneau" : "Enregistrer et confirmer"}
             </button>
           </div>
         </div>
@@ -1298,7 +1237,7 @@ function DetailsPanel({
 
         {item.status === "Confirmée" && (candidateId ? (
           <Link
-            href={`/admin/apprenants?candidat=${encodeURIComponent(candidateId)}`}
+            href={`/admin/apprenants/${encodeURIComponent(candidateId)}`}
             className="block w-full rounded-xl bg-[#30261f] px-5 py-3 text-center text-sm font-bold text-white"
           >
             Ouvrir le suivi du candidat
@@ -1306,34 +1245,26 @@ function DetailsPanel({
         ) : (
           <button
             type="button"
-            disabled={saving}
+            disabled={saving || candidateId === undefined}
             onClick={onCreateAccount}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#30261f] px-5 py-3 text-sm font-bold text-white disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#24723d] px-5 py-3 text-sm font-bold text-white hover:bg-[#195a2d] disabled:opacity-50"
           >
             <UserCheck size={18} />
-            Créer le compte candidat
+            {candidateId === undefined ? "Vérification du compte…" : "Créer le compte candidat"}
           </button>
         ))}
 
-        <button
-          type="button"
-          onClick={onConfirm}
-          disabled={saving}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#e9151d] px-5 py-3.5 text-sm font-bold text-white hover:bg-[#bd1117]"
-        >
-          <Check size={19} />
-          Confirmer la consultation
-        </button>
-
-        <button
-          type="button"
-          onClick={onRefuse}
-          disabled={saving}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-5 py-3 text-sm font-bold text-[#686158] hover:border-[#df171d] hover:text-[#df171d]"
-        >
-          <XCircle size={18} />
-          Refuser la demande
-        </button>
+        {item.status !== "Confirmée" && (
+          <button
+            type="button"
+            onClick={onRefuse}
+            disabled={saving}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-5 py-3 text-sm font-bold text-[#686158] hover:border-[#df171d] hover:text-[#df171d]"
+          >
+            <XCircle size={18} />
+            Refuser la demande
+          </button>
+        )}
 
         <div className="grid grid-cols-2 gap-2">
           <a

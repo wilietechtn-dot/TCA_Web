@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Clock3,
   Download,
   Eye,
   FileText,
@@ -234,11 +233,8 @@ export default function AdminDossiersPage() {
     const toComplete = dossiers.filter(
       (d) => d.status === "À compléter"
     ).length;
-    const inVerification = dossiers.filter((d) =>
-      d.documents.some((doc) => doc.status === "En vérification")
-    ).length;
 
-    return { total, sent, toComplete, inVerification };
+    return { total, sent, toComplete };
   }, [dossiers]);
 
   const filteredDossiers = useMemo(() => {
@@ -428,20 +424,13 @@ export default function AdminDossiersPage() {
       )}
 
       {/* ================= CARTES KPI DYNAMIQUES ================= */}
-      <section className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard
           icon={FolderOpen}
           label="Total des dossiers"
           value={String(kpis.total)}
           note="Enregistrés dans la base"
           tone="red"
-        />
-        <StatCard
-          icon={Clock3}
-          label="Dossiers en cours"
-          value={String(kpis.inVerification)}
-          note="En vérification documentaire"
-          tone="gold"
         />
         <StatCard
           icon={Send}

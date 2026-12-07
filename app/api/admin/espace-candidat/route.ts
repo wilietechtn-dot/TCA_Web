@@ -49,9 +49,10 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams;
     const candidateId = params.get("candidateId");
     const requestedDossierId = params.get("dossierId");
-    if (requestedDossierId) {
+    const requestedConsultationId = params.get("consultationId");
+    if (requestedDossierId || requestedConsultationId) {
       const { data, error: profileError } = await supabase.from("candidate_profiles")
-        .select("id").eq("dossier_id", requestedDossierId).maybeSingle();
+        .select("id").eq(requestedDossierId ? "dossier_id" : "consultation_id", requestedDossierId ?? requestedConsultationId).maybeSingle();
       if (profileError) throw profileError;
       return NextResponse.json({ candidateId: data?.id ?? null }, { headers: privateHeaders });
     }

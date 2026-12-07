@@ -13,7 +13,6 @@ import {
   ChevronRight,
   Clock3,
   Coins,
-  Download,
   Edit3,
   Eye,
   Filter,
@@ -582,42 +581,6 @@ export default function AdminCoursesPage() {
       : `${deletedIds.size} cours ont bien été supprimés.`);
   }
 
-  function handleExportCsv() {
-    const headers = [
-      "Niveau",
-      "Titre",
-      "Tarif (TND)",
-      "Durée (h)",
-      "Format",
-      "Inscrits",
-      "Date de début",
-      "Statut",
-    ];
-    const rows = coursesWithCounts.map((c) =>
-      [
-        `"${c.level}"`,
-        `"${c.title}"`,
-        `"${c.price}"`,
-        `"${c.hours}"`,
-        `"${c.format}"`,
-        `"${c.students_count}/${c.capacity}"`,
-        `"${c.start_date}"`,
-        `"${c.status}"`,
-      ].join(",")
-    );
-    const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", "tous-cours-tca.csv");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    setSuccessMsg("Le téléchargement du fichier CSV a été lancé.");
-  }
-
   return (
     <div className="min-h-screen bg-[#f4eee5] text-[#211f1c]">
       <header className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
@@ -744,14 +707,6 @@ export default function AdminCoursesPage() {
               title="Réinitialiser les filtres"
             >
               <Filter size={18} />
-            </button>
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="ml-auto flex h-11 items-center gap-2 rounded-xl border border-[#e4d1bb] bg-[#fffaf4] px-4 text-sm font-bold hover:border-[#e9151d]"
-            >
-              <Download size={17} />
-              Exporter
             </button>
           </div>
 
