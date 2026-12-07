@@ -87,6 +87,10 @@ export default function Header() {
       href: "/about",
     },
     {
+      label: t("Espace candidat", "Candidate portal", "Bewerberportal"),
+      href: "/espace-candidat",
+    },
+    {
       label: t("Contact", "Contact", "Kontakt"),
       href: "/contact",
     },

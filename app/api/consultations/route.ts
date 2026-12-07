@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAdminAuthenticated } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const BUCKET_NAME = "consultations-docs";
@@ -127,6 +128,9 @@ async function attachSignedUrls(
 }
 
 export async function GET() {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "Accès réservé à l’administration." }, { status: 401 });
+  }
   try {
     const supabase = createAdminClient();
     const { data, error } = await supabase
@@ -233,6 +237,17 @@ export async function POST(request: Request) {
         : `Orientation Allemand ${level}`);
 
     const supabase = createAdminClient();
+    email = email.toLowerCase();
+    const { data: alreadySubmitted, error: findError } = await supabase
+      .from("consultations").select("id").eq("email", email).limit(1).maybeSingle();
+    if (findError) throw findError;
+    if (alreadySubmitted) {
+      return NextResponse.json(
+        { error: "Cette adresse e-mail a déjà été utilisée pour une demande de consultation." },
+        { status: 409 }
+      );
+    }
+
     const reference = `CONS-${Math.floor(100 + Math.random() * 900)}`;
 
     const cvPath = cvFile

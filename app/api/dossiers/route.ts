@@ -1,13 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const DEFAULT_DOCS = [
-  "Coordonnées personnelles",
-  "CV",
-  "Diplôme",
-  "Passeport",
-];
-
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 Mo
 const ALLOWED_MIME_TYPES = new Set([
   "application/pdf",
@@ -151,24 +144,12 @@ export async function POST(request: Request) {
       passportUrl = publicData.publicUrl;
     }
 
-    const docsToInsert = DEFAULT_DOCS.map((doc_name, index) => {
-      let status = "Manquant";
-      let file_url: string | null = null;
-
-      if (doc_name === "Coordonnées personnelles") {
-        status = "Reçu";
-      } else if (doc_name === "Passeport" && passportUrl) {
-        status = "Reçu";
-        file_url = passportUrl;
-      }
-
-      return {
-        doc_name,
-        status,
-        file_url,
-        sort_order: index + 1,
-      };
-    });
+    const docsToInsert = [{
+      doc_name: "Passeport",
+      status: passportUrl ? "Reçu" : "Manquant",
+      file_url: passportUrl,
+      sort_order: 1,
+    }];
 
     const initialProgress = recomputeProgress(docsToInsert);
 
@@ -197,6 +178,12 @@ export async function POST(request: Request) {
     if (error) {
       if (uploadedPath) {
         await supabase.storage.from("passports").remove([uploadedPath]);
+      }
+      if (error.code === "23514" && error.message.includes("dossiers_project_check")) {
+        return NextResponse.json(
+          { error: "Le projet sélectionné n’a pas pu être enregistré. Si le problème persiste, contactez TCA." },
+          { status: 422 }
+        );
       }
       return NextResponse.json({ error: error.message }, { status: 500 });
     }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAdminAuthenticated } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const BUCKET_NAME = "consultations-docs";
@@ -7,6 +8,9 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "Accès réservé à l’administration." }, { status: 401 });
+  }
   try {
     const { id } = await params;
     const body = await request.json();
@@ -61,6 +65,9 @@ export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "Accès réservé à l’administration." }, { status: 401 });
+  }
   try {
     const { id } = await params;
     const supabase = createAdminClient();

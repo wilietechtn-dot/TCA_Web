@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import {
   Award,
   CalendarDays,
@@ -203,6 +204,8 @@ export default function AdminConsultationsPage() {
   const [openedAction, setOpenedAction] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [mutatingId, setMutatingId] = useState<string | null>(null);
+  const [createdAccounts, setCreatedAccounts] = useState<Record<string, string>>({});
+  const [activation, setActivation] = useState<{ id: string; link: string } | null>(null);
 
   const fetchConsultations = useCallback(async (notify = false) => {
     setLoading(true);
@@ -287,6 +290,36 @@ export default function AdminConsultationsPage() {
           ])
         )
       );
+    }
+  }
+
+  async function createCandidateAccount(id: string) {
+    if (mutatingId) return;
+    setMutatingId(id);
+    setErrorMsg("");
+    setSuccessMsg("");
+
+    try {
+      const response = await fetch("/api/admin/espace-candidat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "invite", consultationId: id }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.candidateId) {
+        throw new Error(data?.error || "Impossible de créer le compte.");
+      }
+      setCreatedAccounts((current) => ({ ...current, [id]: data.candidateId }));
+      if (typeof data.activationLink === "string") {
+        setActivation({ id, link: data.activationLink });
+        setSuccessMsg("Compte créé. Le lien d’activation est prêt à être copié.");
+      } else {
+        setSuccessMsg("Le compte est déjà associé à ce candidat. Tu peux générer un lien dans son suivi.");
+      }
+    } catch (cause) {
+      setErrorMsg(cause instanceof Error ? cause.message : "Impossible de créer le compte.");
+    } finally {
+      setMutatingId(null);
     }
   }
 
@@ -892,8 +925,14 @@ export default function AdminConsultationsPage() {
         <DetailsPanel
           key={JSON.stringify([selectedItem.id, selectedItem.date, selectedItem.time])}
           item={selectedItem}
+          candidateId={createdAccounts[selectedItem.id]}
+          activationLink={activation?.id === selectedItem.id ? activation.link : undefined}
+          onCreateAccount={() => void createCandidateAccount(selectedItem.id)}
           saving={mutatingId !== null}
-          onClose={() => setDetailId(null)}
+          onClose={() => {
+            setDetailId(null);
+            setActivation(null);
+          }}
           onSaveSchedule={(dateVal, timeVal) =>
             updateSchedule(selectedItem.id, dateVal, timeVal)
           }
@@ -1069,6 +1108,9 @@ function ActionButton({
 
 function DetailsPanel({
   item,
+  candidateId,
+  activationLink,
+  onCreateAccount,
   saving,
   onClose,
   onSaveSchedule,
@@ -1076,6 +1118,9 @@ function DetailsPanel({
   onRefuse,
 }: {
   item: ConsultationItem;
+  candidateId?: string;
+  activationLink?: string;
+  onCreateAccount: () => void;
   saving: boolean;
   onClose: () => void;
   onSaveSchedule: (dateVal: string, timeVal: string) => Promise<void>;
@@ -1239,6 +1284,37 @@ function DetailsPanel({
       </div>
 
       <div className="space-y-3">
+        {activationLink && (
+          <label className="block rounded-xl border border-[#e4d1bb] bg-[#f8eee1] p-3 text-xs font-bold">
+            Lien privé à copier et à remettre au candidat
+            <input
+              className="mt-2 w-full rounded-lg border border-[#e4d1bb] bg-white px-2 py-2 font-normal"
+              readOnly
+              value={activationLink}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          </label>
+        )}
+
+        {item.status === "Confirmée" && (candidateId ? (
+          <Link
+            href={`/admin/apprenants?candidat=${encodeURIComponent(candidateId)}`}
+            className="block w-full rounded-xl bg-[#30261f] px-5 py-3 text-center text-sm font-bold text-white"
+          >
+            Ouvrir le suivi du candidat
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={onCreateAccount}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#30261f] px-5 py-3 text-sm font-bold text-white disabled:opacity-50"
+          >
+            <UserCheck size={18} />
+            Créer le compte candidat
+          </button>
+        ))}
+
         <button
           type="button"
           onClick={onConfirm}

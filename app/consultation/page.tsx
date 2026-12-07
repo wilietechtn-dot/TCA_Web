@@ -133,31 +133,6 @@ export default function ConsultationPage() {
     setIsSubmitting(true);
 
     try {
-      // Vérification d'unicité de l'adresse e-mail
-      const checkRes = await fetch("/api/consultations", {
-        cache: "no-store",
-      }).catch(() => null);
-
-      if (checkRes && checkRes.ok) {
-        const existingData = await checkRes.json();
-        const existingList: Array<Record<string, unknown>> = Array.isArray(
-          existingData.consultations
-        )
-          ? existingData.consultations
-          : [];
-
-        const emailAlreadyUsed = existingList.some(
-          (item) =>
-            String(item.email ?? "").trim().toLowerCase() === normalizedEmail
-        );
-
-        if (emailAlreadyUsed) {
-          throw new Error(
-            "Cette adresse e-mail a déjà été utilisée pour une demande de consultation."
-          );
-        }
-      }
-
       const level = formData.germanLevel;
       const course =
         level === "debutant"

@@ -14,6 +14,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  UserRound,
   Users,
   X,
 } from "lucide-react";
@@ -29,6 +30,11 @@ const navigation = [
     label: "Consultation",
     href: "/admin/consultations",
     icon: Headset,
+  },
+  {
+    label: "Candidats",
+    href: "/admin/apprenants",
+    icon: UserRound,
   },
   {
     label: "Inscriptions",

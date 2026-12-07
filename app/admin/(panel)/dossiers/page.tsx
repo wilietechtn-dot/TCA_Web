@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -45,14 +46,13 @@ type Dossier = {
   initials: string;
   nationality: string;
   project: Project;
-  progress: number;
+  projects: string[];
   documentsCount: number;
-  updated: string;
+  registeredAt: string;
   status: DossierStatus;
   phone: string;
   email: string;
   passportUrl: string | null;
-  internalNote: string;
   documents: CandidateDocument[];
 };
 
@@ -69,13 +69,10 @@ type ApiDossier = {
   full_name?: string;
   nationality?: string | null;
   project?: string | null;
-  progress?: number | null;
   status?: string | null;
   phone?: string | null;
   email?: string | null;
   passport_url?: string | null;
-  internal_note?: string | null;
-  updated_label?: string | null;
   created_at?: string | null;
   dossier_documents?: ApiDoc[] | null;
 };
@@ -127,9 +124,7 @@ function getInitials(name: string): string {
 
 function computeDocStats(docs: CandidateDocument[]) {
   const receivedCount = docs.filter((doc) => doc.status === "Reçu").length;
-  const progress =
-    docs.length > 0 ? Math.round((receivedCount / docs.length) * 100) : 0;
-  return { documentsCount: receivedCount, progress };
+  return { documentsCount: receivedCount };
 }
 
 function mapApiDossier(row: ApiDossier): Dossier {
@@ -152,31 +147,30 @@ function mapApiDossier(row: ApiDossier): Dossier {
     }
   );
 
-  const stats = computeDocStats(mappedDocs);
-  const updated =
-    row.updated_label ??
-    (row.created_at
-      ? new Date(row.created_at).toLocaleDateString("fr-FR", {
-          day: "numeric",
-          month: "short",
-        })
-      : "Aujourd’hui");
+  const documents = mappedDocs.filter((doc) => doc.name.trim().toLowerCase() === "passeport");
+  if (!documents.length) {
+    documents.push({ key: "passport", name: "Passeport", status: passportUrl ? "Reçu" : "Manquant", fileUrl: passportUrl });
+  }
+  const stats = computeDocStats(documents);
+  const projects = row.project?.split(",").map((project) => project.trim()).filter(Boolean) ?? [];
+  const registeredAt = row.created_at
+    ? new Intl.DateTimeFormat("fr-TN", { dateStyle: "medium", timeZone: "Africa/Tunis" }).format(new Date(row.created_at))
+    : "—";
 
   return {
     id: row.id,
     name,
     initials: getInitials(name),
     nationality: row.nationality?.trim() || "Non précisée",
-    project: normalizeProject(row.project),
-    progress: typeof row.progress === "number" ? row.progress : stats.progress,
+    project: normalizeProject(projects[0]),
+    projects,
     documentsCount: stats.documentsCount,
-    updated,
+    registeredAt,
     status: normalizeStatus(row.status),
     phone: row.phone ?? "",
     email: row.email ?? "",
     passportUrl,
-    internalNote: row.internal_note ?? "",
-    documents: mappedDocs,
+    documents,
   };
 }
 
@@ -190,6 +184,7 @@ export default function AdminDossiersPage() {
   const [dossiers, setDossiers] = useState<Dossier[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState("");
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<"Tous" | DossierStatus>("Tous");
   const [project, setProject] = useState("Tous");
@@ -197,7 +192,6 @@ export default function AdminDossiersPage() {
   const [selectedIds, setSelectedIds] = useState<Array<number | string>>([]);
   const [detailId, setDetailId] = useState<number | string | null>(null);
   const [actionId, setActionId] = useState<number | string | null>(null);
-  const [note, setNote] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -233,9 +227,6 @@ export default function AdminDossiersPage() {
   const selectedDossier =
     dossiers.find((item) => item.id === detailId) ?? null;
 
-  useEffect(() => {
-    setNote(selectedDossier?.internalNote ?? "");
-  }, [selectedDossier?.id, selectedDossier?.internalNote]);
 
   const kpis = useMemo(() => {
     const total = dossiers.length;
@@ -260,7 +251,7 @@ export default function AdminDossiersPage() {
         item.email.toLowerCase().includes(query) ||
         item.phone.includes(query);
       const matchesTab = activeTab === "Tous" || item.status === activeTab;
-      const matchesProject = project === "Tous" || item.project === project;
+      const matchesProject = project === "Tous" || item.projects.some((choice) => normalizeProject(choice) === project);
       return matchesSearch && matchesTab && matchesProject;
     });
   }, [dossiers, search, activeTab, project]);
@@ -300,238 +291,88 @@ export default function AdminDossiersPage() {
     }
   }
 
-  async function updateDossierStatus(
-    id: number | string,
-    status: DossierStatus
-  ) {
-    setDossiers((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, status, updated: "Aujourd’hui" } : item
-      )
-    );
+  async function dossierRequest(id: Dossier["id"], options: RequestInit) {
+    const response = await fetch(`/api/dossiers/${encodeURIComponent(id)}`, options);
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(data?.error || "L’action n’a pas abouti.");
+    return data;
+  }
+
+  async function patchDossier(id: Dossier["id"], values: Record<string, unknown> | FormData) {
+    const data = await dossierRequest(id, {
+      method: "PATCH",
+      ...(values instanceof FormData ? { body: values } : {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      }),
+    });
+    if (!data?.dossier) throw new Error("Le dossier mis à jour est indisponible.");
+    setDossiers((current) => current.map((item) => item.id === id ? mapApiDossier(data.dossier) : item));
+  }
+
+  async function runAction(action: () => Promise<void>, message: string) {
+    setErrorMsg(null);
+    setSuccessMsg("");
+    try {
+      await action();
+      setSuccessMsg(message);
+    } catch (cause) {
+      setErrorMsg(cause instanceof Error ? cause.message : "L’action n’a pas abouti.");
+    }
+  }
+
+  function updateDossierStatus(id: Dossier["id"], status: DossierStatus) {
     setActionId(null);
-
-    try {
-      const res = await fetch(`/api/dossiers/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.dossier) {
-          const updated = mapApiDossier(data.dossier);
-          setDossiers((current) =>
-            current.map((item) => (item.id === id ? updated : item))
-          );
-        }
-      }
-    } catch {
-      // Ignorer erreur réseau ponctuelle
-    }
+    return runAction(() => patchDossier(id, { status }), "Le statut du dossier a bien été mis à jour.");
   }
 
-  async function changeDocument(
-    id: number | string,
-    docIndex: number,
-    status: DocumentStatus
-  ) {
-    const targetDossier = dossiers.find((item) => item.id === id);
-    const targetDoc = targetDossier?.documents[docIndex];
-
-    setDossiers((current) =>
-      current.map((item) => {
-        if (item.id !== id) return item;
-        const updatedDocs = item.documents.map((doc, idx) =>
-          idx === docIndex ? { ...doc, status } : doc
-        );
-        const stats = computeDocStats(updatedDocs);
-        return {
-          ...item,
-          documents: updatedDocs,
-          ...stats,
-          updated: "Aujourd’hui",
-        };
-      })
-    );
-
-    try {
-      const res = await fetch(`/api/dossiers/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          documentId: targetDoc?.id,
-          documentStatus: status,
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.dossier) {
-          const updated = mapApiDossier(data.dossier);
-          setDossiers((current) =>
-            current.map((item) => (item.id === id ? updated : item))
-          );
-        }
-      }
-    } catch {
-      // Ignorer erreur réseau ponctuelle
-    }
+  function changeDocument(id: Dossier["id"], docIndex: number, status: DocumentStatus) {
+    const doc = dossiers.find((item) => item.id === id)?.documents[docIndex];
+    if (doc?.id == null) return;
+    return runAction(() => patchDossier(id, { documentId: doc.id, documentStatus: status }), "Le statut du passeport a bien été mis à jour.");
   }
 
-  async function handlePassportUpload(
-    id: number | string,
-    file: File | undefined
-  ) {
+  function handlePassportUpload(id: Dossier["id"], file: File | undefined) {
     if (!file) return;
-    const localUrl = URL.createObjectURL(file);
-
-    setDossiers((current) =>
-      current.map((item) => {
-        if (item.id !== id) return item;
-        if (item.passportUrl?.startsWith("blob:")) {
-          URL.revokeObjectURL(item.passportUrl);
-        }
-        const updatedDocs = item.documents.map((doc) =>
-          doc.key === "passport"
-            ? { ...doc, status: "Reçu" as DocumentStatus, fileUrl: localUrl }
-            : doc
-        );
-        const stats = computeDocStats(updatedDocs);
-        return {
-          ...item,
-          passportUrl: localUrl,
-          documents: updatedDocs,
-          ...stats,
-          updated: "Aujourd’hui",
-        };
-      })
-    );
-
-    try {
-      const formData = new FormData();
-      formData.append("passport", file);
-      const res = await fetch(`/api/dossiers/${id}`, {
-        method: "PATCH",
-        body: formData,
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.dossier) {
-          URL.revokeObjectURL(localUrl);
-          const updated = mapApiDossier(data.dossier);
-          setDossiers((current) =>
-            current.map((item) => (item.id === id ? updated : item))
-          );
-        }
-      }
-    } catch {
-      // Ignorer erreur réseau ponctuelle
-    }
+    const data = new FormData();
+    data.append("passport", file);
+    return runAction(() => patchDossier(id, data), "Le passeport a bien été ajouté.");
   }
 
-  async function handlePassportDelete(id: number | string) {
-    setDossiers((current) =>
-      current.map((item) => {
-        if (item.id !== id) return item;
-        if (item.passportUrl?.startsWith("blob:")) {
-          URL.revokeObjectURL(item.passportUrl);
-        }
-        const updatedDocs = item.documents.map((doc) =>
-          doc.key === "passport"
-            ? { ...doc, status: "Manquant" as DocumentStatus, fileUrl: null }
-            : doc
-        );
-        const stats = computeDocStats(updatedDocs);
-        return {
-          ...item,
-          passportUrl: null,
-          documents: updatedDocs,
-          ...stats,
-          updated: "Aujourd’hui",
-        };
-      })
-    );
-
-    try {
-      const res = await fetch(`/api/dossiers/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ removePassport: true }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.dossier) {
-          const updated = mapApiDossier(data.dossier);
-          setDossiers((current) =>
-            current.map((item) => (item.id === id ? updated : item))
-          );
-        }
-      }
-    } catch {
-      // Ignorer erreur réseau ponctuelle
-    }
+  function handlePassportDelete(id: Dossier["id"]) {
+    return runAction(() => patchDossier(id, { removePassport: true }), "Le passeport a bien été supprimé.");
   }
 
-  async function saveInternalNote(id: number | string, value: string) {
-    setDossiers((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, internalNote: value } : item
-      )
-    );
+  async function removeDossier(id: Dossier["id"]) {
+    await dossierRequest(id, { method: "DELETE" });
+    setDossiers((current) => current.filter((item) => item.id !== id));
+    setDetailId((current) => current === id ? null : current);
+  }
 
-    try {
-      await fetch(`/api/dossiers/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ internal_note: value }),
-      });
-    } catch {
-      // Ignorer erreur réseau ponctuelle
-    }
+  async function applyToSelection(action: (id: Dossier["id"]) => Promise<void>) {
+    const results = await Promise.allSettled(selectedIds.map(action));
+    setSelectedIds((current) => current.filter((id) =>
+      !selectedIds.some((selected, index) => selected === id && results[index].status === "fulfilled")));
+    const failed = results.filter((result) => result.status === "rejected").length;
+    if (failed) throw new Error(`${results.length - failed} dossier(s) sur ${results.length} traité(s). Réessaie pour les dossiers restants.`);
   }
 
   function markSelectedSent() {
-    const ids = [...selectedIds];
-    setDossiers((current) =>
-      current.map((item) =>
-        ids.includes(item.id)
-          ? { ...item, status: "Envoyé", updated: "Aujourd’hui" }
-          : item
-      )
-    );
-    setSelectedIds([]);
-
-    ids.forEach((id) => {
-      fetch(`/api/dossiers/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "Envoyé" }),
-      }).catch(() => {});
-    });
+    const message = "Les dossiers sélectionnés ont bien été marqués comme envoyés.";
+    return runAction(() => applyToSelection((id) => patchDossier(id, { status: "Envoyé" })), message);
   }
 
-  async function deleteOne(id: number | string) {
-    setDossiers((current) => current.filter((item) => item.id !== id));
-    setSelectedIds((current) => current.filter((item) => item !== id));
-    if (detailId === id) setDetailId(null);
+  function deleteOne(id: Dossier["id"]) {
     setActionId(null);
-
-    try {
-      await fetch(`/api/dossiers/${id}`, { method: "DELETE" });
-    } catch {
-      // Ignorer erreur réseau ponctuelle
-    }
+    return runAction(async () => {
+      await removeDossier(id);
+      setSelectedIds((current) => current.filter((item) => item !== id));
+    }, "Le dossier a bien été supprimé.");
   }
 
   function deleteSelected() {
-    const ids = [...selectedIds];
-    setDossiers((current) => current.filter((item) => !ids.includes(item.id)));
-    if (detailId !== null && ids.includes(detailId)) setDetailId(null);
-    setSelectedIds([]);
-
-    ids.forEach((id) => {
-      fetch(`/api/dossiers/${id}`, { method: "DELETE" }).catch(() => {});
-    });
+    const message = "Les dossiers sélectionnés ont bien été supprimés.";
+    return runAction(() => applyToSelection(removeDossier), message);
   }
 
   const startIndex =
@@ -573,6 +414,13 @@ export default function AdminDossiersPage() {
         </div>
       </header>
 
+      {successMsg && (
+        <div className="fixed bottom-5 right-5 z-[80] flex w-[calc(100%-2.5rem)] max-w-sm items-center gap-3 rounded-xl border border-[#cfe9d4] bg-[#e4f4e8] px-4 py-3 text-sm font-bold text-[#24723d] shadow-lg">
+          <Check size={17} aria-hidden="true" />
+          <p className="flex-1" role="status">{successMsg}</p>
+          <button type="button" onClick={() => setSuccessMsg("")} aria-label="Fermer la confirmation"><X size={17} /></button>
+        </div>
+      )}
       {errorMsg && (
         <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-[#bd1117]">
           {errorMsg}
@@ -692,10 +540,9 @@ export default function AdminDossiersPage() {
                         />
                       </th>
                       <th className="w-[22%] px-2 py-2.5">Candidat</th>
-                      <th className="w-[14%] px-2 py-2.5">Projet</th>
-                      <th className="w-[20%] px-2 py-2.5">Progression</th>
+                      <th className="w-[28%] px-2 py-2.5">Projets</th>
                       <th className="w-[12%] px-2 py-2.5">Documents</th>
-                      <th className="w-[14%] px-2 py-2.5">Mise à jour</th>
+                      <th className="w-[14%] px-2 py-2.5">Date d’inscription</th>
                       <th className="w-[14%] px-2 py-2.5">Statut</th>
                       <th className="w-12 rounded-r-xl px-2 py-2.5 text-center">
                         Action
@@ -749,18 +596,15 @@ export default function AdminDossiersPage() {
                               </div>
                             </div>
                           </td>
-                          <td className="truncate px-3 py-3">
-                            {dossier.project}
-                          </td>
                           <td className="px-3 py-3">
-                            <Progress value={dossier.progress} />
+                            {dossier.projects.length ? dossier.projects.join(", ") : "—"}
                           </td>
                           <td className="px-3 py-3 font-bold">
                             {dossier.documentsCount} /{" "}
                             {dossier.documents.length}
                           </td>
                           <td className="truncate px-3 py-3">
-                            {dossier.updated}
+                            {dossier.registeredAt}
                           </td>
                           <td className="px-3 py-3">
                             <StatusBadge status={dossier.status} />
@@ -907,13 +751,12 @@ export default function AdminDossiersPage() {
         <DetailsPanel
           key={selectedDossier.id}
           dossier={selectedDossier}
-          note={note}
-          setNote={setNote}
-          onSaveNote={() => saveInternalNote(selectedDossier.id, note)}
           onClose={() => setDetailId(null)}
-          onChangeStatus={(status) =>
-            updateDossierStatus(selectedDossier.id, status)
-          }
+          onAccountCreated={() => {
+            setDossiers((current) => current.map((item) =>
+              item.id === selectedDossier.id ? { ...item, status: "Envoyé" } : item));
+            setSuccessMsg("Le compte candidat est disponible et le dossier est marqué comme envoyé.");
+          }}
           onChangeDocument={(docIndex, status) =>
             changeDocument(selectedDossier.id, docIndex, status)
           }
@@ -1020,20 +863,6 @@ function CheckBox({
   );
 }
 
-function Progress({ value }: { value: number }) {
-  return (
-    <div className="flex items-center gap-2">
-      <div className="h-2 w-full overflow-hidden rounded-full bg-[#e4ddd4]">
-        <div
-          className="h-full rounded-full bg-[#e9151d]"
-          style={{ width: `${value}%` }}
-        />
-      </div>
-      <span className="text-xs font-bold">{value}%</span>
-    </div>
-  );
-}
-
 function StatusBadge({ status }: { status: DossierStatus }) {
   const styles: Record<DossierStatus, string> = {
     Envoyé: "bg-[#e4f4e8] text-[#24723d]",
@@ -1092,21 +921,15 @@ function ActionButton({
 
 function DetailsPanel({
   dossier,
-  note,
-  setNote,
-  onSaveNote,
   onClose,
-  onChangeStatus,
+  onAccountCreated,
   onChangeDocument,
   onUploadPassport,
   onDeletePassport,
 }: {
   dossier: Dossier;
-  note: string;
-  setNote: (value: string) => void;
-  onSaveNote: () => void;
   onClose: () => void;
-  onChangeStatus: (status: DossierStatus) => void;
+  onAccountCreated: () => void;
   onChangeDocument: (index: number, status: DocumentStatus) => void;
   onUploadPassport: (file: File | undefined) => void;
   onDeletePassport: () => void;
@@ -1138,10 +961,10 @@ function DetailsPanel({
             <StatusBadge status={dossier.status} />
           </div>
           <p className="mt-1 text-xs text-[#686158]">
-            Projet : {dossier.project}
+            Projets : {dossier.projects.join(", ") || "—"}
           </p>
           <p className="mt-1 text-xs text-[#686158]">
-            Mis à jour : {dossier.updated}
+            Date d’inscription : {dossier.registeredAt}
           </p>
         </div>
       </div>
@@ -1163,14 +986,6 @@ function DetailsPanel({
           <Mail size={18} className="shrink-0" />
           <span>{dossier.email}</span>
         </div>
-      </div>
-
-      <div className="border-b border-[#eadbc9] py-4">
-        <div className="mb-2 flex justify-between text-xs font-bold">
-          <span>Progression globale</span>
-          <span>{dossier.progress}%</span>
-        </div>
-        <Progress value={dossier.progress} />
       </div>
 
       {/* Pièces du dossier */}
@@ -1246,6 +1061,7 @@ function DetailsPanel({
 
                 <select
                   value={doc.status}
+                  disabled={doc.id == null}
                   onChange={(e) =>
                     onChangeDocument(index, e.target.value as DocumentStatus)
                   }
@@ -1263,31 +1079,9 @@ function DetailsPanel({
         </div>
       </div>
 
-      {/* Note interne */}
-      <div className="py-4">
-        <label className="text-xs font-bold text-[#686158]">
-          Note interne
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            onBlur={onSaveNote}
-            placeholder="Ajouter une note de suivi..."
-            className="mt-2 h-20 w-full resize-none rounded-xl border border-[#e4d1bb] bg-[#f2e6d7]/60 p-3 text-xs font-normal text-[#211f1c] outline-none focus:border-[#e9151d]"
-          />
-        </label>
-      </div>
+      <CandidateAccount dossierId={dossier.id} onCreated={onAccountCreated} />
 
       <div className="space-y-3">
-        <select
-          value={dossier.status}
-          onChange={(e) => onChangeStatus(e.target.value as DossierStatus)}
-          aria-label="Changer le statut du dossier"
-          className="h-12 w-full rounded-xl bg-[#e9151d] px-4 text-sm font-bold text-white outline-none hover:bg-[#bd1117]"
-        >
-          <option value="Envoyé">Statut : Envoyé</option>
-          <option value="À compléter">Statut : À compléter</option>
-        </select>
-
         <div className="grid grid-cols-2 gap-2">
           <a
             href={`mailto:${dossier.email}`}
@@ -1309,6 +1103,81 @@ function DetailsPanel({
         </div>
       </div>
     </aside>
+  );
+}
+
+function CandidateAccount({ dossierId, onCreated }: { dossierId: Dossier["id"]; onCreated: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [account, setAccount] = useState<{ candidateId: string; activationLink: string | null; warning?: string | null } | null>(null);
+
+  const [accountChecked, setAccountChecked] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/admin/espace-candidat?dossierId=${encodeURIComponent(dossierId)}`, {
+      cache: "no-store", signal: controller.signal,
+    }).then(async (response) => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Impossible de vérifier le compte.");
+      if (controller.signal.aborted) return;
+      if (data.candidateId) setAccount({ candidateId: data.candidateId, activationLink: null });
+      setAccountChecked(true);
+    }).catch((cause: unknown) => {
+      if (!controller.signal.aborted) {
+        setError(cause instanceof Error ? cause.message : "Impossible de vérifier le compte.");
+      }
+    });
+    return () => controller.abort();
+  }, [dossierId]);
+
+  async function createAccount() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/espace-candidat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "invite-dossier", dossierId: String(dossierId) }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.candidateId) throw new Error(data.error || "Création du compte impossible.");
+      setAccount(data);
+      onCreated();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Création du compte impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-2 border-b border-[#eadbc9] py-4">
+      <h3 className="text-sm font-extrabold">Compte candidat</h3>
+      {error && <p role="alert" className="text-sm text-[#9f1118]">{error}</p>}
+      {account ? (
+        <>
+          <p role="status" className="text-sm font-bold text-[#24723d]">
+            {account.activationLink ? "Le compte candidat a bien été créé." : "Le compte candidat est disponible."}
+          </p>
+          {account.warning && <p role="status" className="text-sm text-[#704419]">{account.warning}</p>}
+          {account.activationLink && (
+            <label className="block text-xs font-bold">
+              Lien privé d’activation à remettre au candidat
+              <input readOnly value={account.activationLink} onFocus={(event) => event.currentTarget.select()}
+                className="mt-1 w-full rounded-lg border border-[#e4d1bb] p-2" />
+            </label>
+          )}
+          <Link className="inline-block text-sm font-bold text-[#9f1118] underline"
+            href={`/admin/apprenants/${encodeURIComponent(account.candidateId)}`}>Ouvrir la fiche candidat</Link>
+        </>
+      ) : (
+        <button type="button" disabled={busy || !accountChecked} onClick={() => void createAccount()}
+          className="rounded-xl bg-[#24723d] px-4 py-2 text-sm font-bold text-white hover:bg-[#195a2d] disabled:opacity-60">
+          {busy ? "Création…" : accountChecked ? "Créer le compte candidat" : "Vérification du compte…"}
+        </button>
+      )}
+    </section>
   );
 }
 

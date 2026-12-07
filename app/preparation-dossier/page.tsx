@@ -181,7 +181,6 @@ export default function PreparationDossierPage() {
   ]);
   const [domain, setDomain] = useState("");
   const [germanLevel, setGermanLevel] = useState("");
-  const [departureDate, setDepartureDate] = useState("");
   const [motivation, setMotivation] = useState("");
 
   // Étape 3 : Passeport obligatoire
@@ -353,7 +352,6 @@ export default function PreparationDossierPage() {
       formData.append("projects", JSON.stringify(selectedProjects));
       formData.append("domain", domain);
       formData.append("germanLevel", germanLevel);
-      if (departureDate) formData.append("departureDate", departureDate);
       if (motivation.trim()) formData.append("motivation", motivation.trim());
       formData.append("passport", passportFiles[0]);
 
@@ -651,17 +649,20 @@ export default function PreparationDossierPage() {
                     </div>
                   </div>
 
-                  <div className="grid gap-5 md:grid-cols-3">
+                  <div className="grid gap-5 md:grid-cols-2">
                     <SelectField
                       label={tr("Domaine souhaité")}
                       value={domain}
                       onChange={setDomain}
                     >
                       <option value="">{tr("Sélectionnez un domaine")}</option>
-                      <option value="Informatique">{tr("Informatique")}</option>
-                      <option value="Santé">{tr("Santé")}</option>
-                      <option value="Hôtellerie">{tr("Hôtellerie")}</option>
-                      <option value="Industrie">{tr("Industrie")}</option>
+                      <option value="Santé et Soins">{tr("Santé et Soins")}</option>
+                      <option value="Informatique (IT) et Digitalisation">{tr("Informatique (IT) et Digitalisation")}</option>
+                      <option value="Artisanat et Technique (Handwerk)">{tr("Artisanat et Technique (Handwerk)")}</option>
+                      <option value="Ingénierie et Industrie">{tr("Ingénierie et Industrie")}</option>
+                      <option value="Transport et Logistique">{tr("Transport et Logistique")}</option>
+                      <option value="Éducation et Social">{tr("Éducation et Social")}</option>
+                      <option value="Hôtellerie et Restauration">{tr("Hôtellerie et Restauration")}</option>
                     </SelectField>
 
                     <SelectField
@@ -676,13 +677,6 @@ export default function PreparationDossierPage() {
                       <option value="B1">B1</option>
                       <option value="B2+">B2+</option>
                     </SelectField>
-
-                    <Field
-                      label={tr("Date de départ souhaitée")}
-                      type="month"
-                      value={departureDate}
-                      onChange={(e) => setDepartureDate(e.target.value)}
-                    />
                   </div>
 
                   <label className="block space-y-2 text-sm font-semibold">
@@ -775,12 +769,6 @@ export default function PreparationDossierPage() {
                             label={tr("Niveau d’allemand")}
                             value={tr(germanLevel)}
                           />
-                          {departureDate && (
-                            <SummaryRow
-                              label={tr("Départ souhaité")}
-                              value={departureDate}
-                            />
-                          )}
                           <SummaryRow
                             label={tr("Passeport")}
                             value={passportFiles[0]?.name ?? tr("Non ajouté")}

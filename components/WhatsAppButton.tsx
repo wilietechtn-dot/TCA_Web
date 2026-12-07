@@ -8,12 +8,12 @@ const phoneNumber = "21621404200";
 const message =
   "Bonjour Tunisian Careers Academy, je souhaite obtenir plus d'informations sur vos services.";
 
-export default function WhatsAppButton() {
+export default function WhatsAppButton({ candidatePortal = false }: { candidatePortal?: boolean }) {
   const pathname = usePathname();
   const { tr } = useLanguage();
 
-  // Ne pas afficher WhatsApp dans l'administration
-  if (pathname.startsWith("/admin")) {
+  const isCandidateRoute = pathname === "/espace-candidat" || pathname.startsWith("/espace-candidat/");
+  if (pathname.startsWith("/admin") || (isCandidateRoute && !candidatePortal)) {
     return null;
   }
 
